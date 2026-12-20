@@ -9,6 +9,17 @@ A good API is boring. Every resource behaves like every other one, errors look t
 
 Write in plain words. If a term needs explaining to the person reading your design note, explain it or pick a simpler one.
 
+## Read first
+
+Open the reference before you decide. The short rules here point to it, and they are not the whole answer.
+
+| When you are deciding | Read |
+|---|---|
+| Whether a read should use QUERY, or how to add it | `references/query-method.md` |
+| Naming, errors, lists, caching, limits, auth, data types | `references/conventions.md` |
+| Threats, access control, injection, output handling | `references/security.md` |
+| Intermediaries, serverless limits, deploy and post-deploy tests | `references/production.md` |
+
 ## 1. Start with the requirement, then decide the style
 
 Answer these before naming any style:
@@ -74,7 +85,8 @@ Rules and pitfalls: references/query-method.md.
 
 - **Versioning:** a `/v1` prefix. Add things without a new version (new optional fields, new endpoints). Version only breaking changes. Old routes keep working during a migration, marked with `Deprecation` and a `Link` to the successor.
 - **Names:** plural nouns for collections (`/v1/orders/{id}`). Verbs appear only in action sub-resources. One naming style for all fields.
-- **Long-running work** is a resource: create it, read its status, stream its events, cancel it.
+- **Long-running work** is a resource: create it, read its status, stream its events, cancel it. Say how the result arrives: a content URL, when it expires, and the format. A job that is done but has no result link is incomplete.
+- **Partial updates (`PATCH`):** declare the patch format in the contract, either JSON Merge Patch or JSON Patch. Say how `null` is handled, since in merge patch it removes a field. Pair `PATCH` with `If-Match` on versioned resources.
 - **Dates and money:** ISO 8601 in UTC (`2026-01-02T03:04:05Z`). Money as integer minor units plus a currency code. Never binary floats for money.
 - **Errors:** RFC 9457 problem details (`application/problem+json`) for every error, with a stable `type`, a `request_id`, and field-level details for validation. No other error shape anywhere.
 - **Lists:** cursor pagination with one response shape and a `Link: rel="next"` header. Allowlisted sort and field selection. Default and maximum page sizes.

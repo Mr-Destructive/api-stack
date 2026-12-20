@@ -3,16 +3,17 @@
 ## Summary
 
 - **API:** <name, base URL(s), contract location>
-- **Scope:** <what was probed, and what was read>
-
+- **Scope:** <what was probed, what was only read, and what was run>
 - **Overall:** <one paragraph: how sound, and the one thing to fix first>
 - **Top three findings:** <severity, one line each>
 
 ## Scorecard
 
+Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
+
 | Area | Result | Severity if gap or missing | Evidence |
 |---|---|---|---|
-| Contract and docs | pass / gap / missing / ambiguous | | |
+| Contract and docs | | | |
 | Versioning and naming | | | |
 | Data types (dates, money) | | | |
 | Errors | | | |
@@ -29,11 +30,11 @@
 | Agent readiness | | | |
 | QUERY fit | | | |
 
-## Routes
+## Operations
 
 | Method | Path | Auth | Reads / writes | In contract | Evidence | QUERY verdict |
 |---|---|---|---|---|---|---|
-| | | | | | | keep GET / keep POST / QUERY / QUERY + GET / blocked by <name> |
+| | | | | | | keep GET / keep POST / QUERY / QUERY + keep GET / blocked by <name> |
 
 ## Findings
 
@@ -42,13 +43,21 @@ For each finding:
 - **[severity] <short title>**
   - Area: <scorecard area>
   - Rule: <standard section and the words it uses>
-  - Evidence: <file:line, or request and response snippet>
+  - Evidence: <request and response snippet, or contract path and line>
   - Inferred: yes / no
 
 ## Not checked
 
 - <what, and why>
 
-## Next step
+## Requests sent
 
-- <offered, not taken>
+- GET: <count>
+- HEAD: <count>
+- OPTIONS: <count>
+- QUERY: <count>, with which routes
+- POST / PUT / PATCH / DELETE: <count, and whether any were approved>
+
+## Next steps
+
+- <offered, not taken. For contract fixes: operation, change, reason>

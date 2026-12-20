@@ -15,6 +15,8 @@ This skill builds on the `api-design` and `openapi-docs` skills. The checklist b
 
 Go through these in order. Each one is a yes or no.
 
+To score the list in an audit: all yes is `pass`, some no is `gap`, none yes is `missing`. A no with a recorded reason counts as yes. Severity is medium by default, and high only when the item blocks a read or a write. The checklist is a draft, so say so in the report.
+
 1. **Stable, meaningful operation names.** `cancelRun`, not `op_17`. Names don't change after release.
 2. **Descriptions say when to use each operation, when not to, and its side effects.** See `openapi-docs`.
 3. **Strict inputs.** Fixed value sets are enums. Unknown fields are rejected, not ignored.
@@ -114,7 +116,7 @@ The agent draft explicitly leaves identity and authorization to other work. Chec
 - [ ] The exposed agent operations are a deliberate, short list, each with a one-line reason.
 - [ ] Every write with an effect has an idempotency key, and every risky write has a preview or confirmation.
 - [ ] Errors carry `code`, `retryable` and `next_step`, and have been checked by hand.
-- [ ] Agent-evals pass on the current build (`references/agent-evals.md`).
+- [ ] Agent-evals pass on the current build (`references/agent-evals.md`). An audit without a running build marks this `not checked`.
 
 ## References
 
