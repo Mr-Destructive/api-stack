@@ -1,60 +1,59 @@
 # The HTTP QUERY method
 
-Spec: RFC 10008, "The HTTP QUERY Method". Read it before relying on details below.
+Spec: RFC 10008, "The HTTP QUERY Method". Read it before relying on the details below.
 
 ## What it is
 
-- **Safe**: the client does not request any change of state. Servers may log or cache, nothing more.
-- **Idempotent**: repeating it has the same effect as sending it once, so clients, proxies and libraries may retry it automatically.
-- **Has a body**: the query travels in the request content, described by its `Content-Type`.
-- **Cacheable**: a response can be cached, but the cache key must include the request body and its media type.
+- **Safe:** the client asks for no change of state. Servers may log or cache.
+- **Idempotent:** repeating it has the same effect as sending it once, so clients and proxies may retry it.
+- **Has a body:** the query travels in the request content, described by its `Content-Type`.
+- **Cacheable:** the cache key must include the body and its media type.
 
-It is GET with a body, done properly. The usual alternatives are worse: GET with a body has undefined semantics and is dropped by many intermediaries, and POST-as-read tells everyone the request may change state, so it is not retried, not cached and not prefetched.
+It is GET with a body, done properly. GET with a body has undefined semantics and many intermediaries drop it. POST-as-read tells everyone the request may change state, so it isn't retried, cached or prefetched.
 
-## Deciding whether it adds value
+## Does it fit?
 
-Answer these in order. Write the answer down next to the endpoint in the contract.
+Answer in order, and write the answer next to the endpoint in the contract.
 
-| Question | If yes | If no |
+| Question | Yes | No |
 |---|---|---|
-| Does the request change state, even a little (record a view, decrement a quota visible to the user, enqueue work)? | Not QUERY. Use POST/PUT/PATCH/DELETE. | Continue. |
-| Is the input structured or large: nested filters, boolean logic, arrays of values, a query language, a list of items to compute over? | Continue. | GET with query parameters. |
-| Does putting it in the URL hurt: length limits (a few KB in practice), sensitive values in logs and browser history, lossy encoding of structure? | Continue. | GET is fine; prefer it. |
-| Is the alternative POST-as-read? | QUERY is the honest replacement. | Reconsider; GET may suffice. |
-| Does every proxy, gateway, CDN and static host in the path pass the method? | Use QUERY. | GET, or a per-route fallback (below). |
+| Does the request change state, even a little (record a view, consume a quota, queue work)? | Not QUERY. Use POST, PUT, PATCH or DELETE. | Continue. |
+| Is the input structured or large: nested filters, boolean logic, lists, a query language, a set of items to compute over? | Continue. | Use GET with parameters. |
+| Would a URL hurt: length limits, sensitive values in logs and history, lossy encoding? | Continue. | Use GET. |
+| Is the only alternative POST-as-read? | QUERY is the honest replacement. | Reconsider. GET may do. |
+| Does every layer in the path pass the method? | Use QUERY. | GET, or a per-route fallback. |
 
-Signals that it is being shoehorned:
-- The body has one or two scalar fields that would read fine as `?q=x&limit=10`.
+Signs it is being forced:
+- The body is one or two scalar values that would read fine as `?q=x&limit=10`.
 - The endpoint fetches one thing by id.
-- The response is a file download or a stream subscription.
-- "Every list endpoint gets QUERY" as a rule. It should be per endpoint, justified.
+- The response is a file or a stream subscription.
+- A rule that every list endpoint gets QUERY. Decide per endpoint.
 
-Signals it earns its place:
-- Clients today build long URLs or use POST to search.
-- The input is a language (SQL, a search DSL, a filter AST) or a computation spec (estimate cost for these 12 models at these token counts).
-- Sensitive query values (emails, personal filters) should stay out of URLs and logs.
-- The same read is repeated and would benefit from caching keyed on the full query.
+Signs it earns its place:
+- Clients already build long URLs, or use POST, to search.
+- The input is a language (a query DSL, a filter tree) or a computation spec.
+- Sensitive values should stay out of URLs and logs.
+- A repeated read would benefit from caching keyed on the full query.
 
 ## Implementation rules
 
-1. **Pair with GET.** Keep a plain GET with the same parameter names for the simple case. QUERY is the rich path, not the only path.
-2. **Require a media type.** Missing `Content-Type` gives 400. A type you don't accept gives 415. A well-formed body that can't be executed (unknown field, invalid filter, query rejected by policy, timeout) gives 422. All as problem details.
-3. **Advertise accepted formats** with the `Accept-Query` response header on OPTIONS and on the resource's responses, e.g. `Accept-Query: application/json, application/sql`.
-4. **Point at the equivalent GET** when one exists: `Content-Location` with the GET URL that returns the same representation, so clients and caches can switch. Test that it really returns the same body and ETag. For results you store, `Location` can name the stored result.
-5. **Caching.** ETag and 304 behave as with GET. Make `Cache-Control` explicit. Don't assume shared caches will cache QUERY; many won't yet. Vary on any header that changes the result.
-6. **CORS.** QUERY is not a CORS-safelisted method, so browsers send a preflight. Include it in `Access-Control-Allow-Methods`, answer OPTIONS with 204 and the right headers, and test from a real browser cross-origin.
-7. **Validate the body strictly.** Unknown keys are errors (422), not silently ignored. Cap the body size (e.g. 64 KB) while reading. Cap whatever the query can multiply (result rows, items to compute, nesting depth).
-8. **Same authorization as GET.** Safe does not mean public.
-9. **Document it.** OpenAPI 3.2 has a native `query` operation (and `additionalOperations` for other custom methods). If your tooling is still on 3.1, use an extension (`x-query`) until it catches up, and say which in the human guide. Document the GET twin and the 400/415/422 split.
-10. **Clients.** Most HTTP libraries accept any method string. Add a typed helper (`client.Query(path, body)`) rather than raw strings at call sites.
+1. **Pair with GET.** Keep a plain GET with the same parameter names for the simple case.
+2. **Require a media type.** A missing `Content-Type` gets 400. An unsupported one gets 415. A well-formed body that can't run (unknown field, invalid filter, policy rejection, timeout) gets 422. All as problem details.
+3. **Advertise formats** with the `Accept-Query` header on OPTIONS and on responses.
+4. **Point at the equivalent GET** with `Content-Location` when one exists. Test that both return the same body and ETag.
+5. **Caching:** ETag and 304 work as with GET. Set `Cache-Control` explicitly. Don't assume shared caches store QUERY responses. Vary on any header that changes the result.
+6. **CORS:** QUERY isn't safelisted, so browsers send a preflight. Include it in `Access-Control-Allow-Methods`. Answer OPTIONS with 204. Test cross-origin from a real browser.
+7. **Validate strictly.** Unknown keys are errors (422), not silently ignored. Cap body size while reading. Cap anything the query can multiply.
+8. **Same authorization as GET.** Safe doesn't mean public.
+9. **Document it.** If your spec version has a native `query` operation, use it. Otherwise use an extension, and say so in the guide. Document the GET twin and the 400, 415 and 422 split.
+10. **Clients:** add a typed helper rather than passing method strings at each call site.
 
 ## Fallback when a layer blocks QUERY
 
-If an intermediary you don't control rejects or rewrites the method:
-- Prefer moving the route behind a layer that passes it.
-- Otherwise accept `POST` with `X-HTTP-Method-Override: QUERY` on that route only, treat it exactly as QUERY (no side effects), and document it. Never accept the override on routes that are not QUERY routes. Clients may switch to the fallback automatically when they see 405 or 501 without a problem body.
+- Prefer moving the route behind a layer that passes the method.
+- Otherwise accept POST with `X-HTTP-Method-Override: QUERY` on that route only. Treat it exactly as QUERY, with no side effects, and document it. Never accept the override on other routes.
 
 ## Testing
 
-- Each QUERY route: happy path, missing Content-Type (400), wrong type (415), invalid body (422), oversized body (413), CORS preflight, ETag and 304, and that `Content-Location` returns the same result via GET.
-- Run the QUERY tests against the deployed environment, through every layer, not just locally.
+- Each QUERY route: happy path; missing Content-Type (400); wrong type (415); invalid body (422); oversized body (413); CORS preflight; ETag and 304; and `Content-Location` returns the same result through GET.
+- Run these tests against the deployed service, through every layer.

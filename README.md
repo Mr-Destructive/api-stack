@@ -28,4 +28,4 @@ Early. `api-audit` has run against two APIs. Expect rough edges.
 
 ## License
 
-Not chosen yet.
+MIT. See [LICENSE](LICENSE).
