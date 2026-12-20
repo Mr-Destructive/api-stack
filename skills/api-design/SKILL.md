@@ -81,7 +81,7 @@ Details and examples are in `references/conventions.md`.
 - **Caching:** `ETag` and `304` on reads. An explicit `Cache-Control` on every response. `If-Match` on updates to versioned resources.
 - **Retries:** creating POSTs accept `Idempotency-Key`. Other writes where a retry could repeat an effect do too. Say whether a retry is safe.
 - **Limits:** cap request bodies while reading them, time out long work, cap results and repeats, and send rate-limit headers.
-- **Auth:** one scheme for machines (bearer tokens), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one.
+- **Auth:** one scheme for machines (bearer tokens), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one (*opinion*; 403 is also defensible).
 - **Partial updates:** declare the patch format (JSON Merge Patch or JSON Patch). Define what `null` means. Pair with `If-Match`.
 - **Batches:** return one result per item, so callers see what succeeded.
 - **Events out (webhooks or streams):** documented schemas, stable event ids, and a way to fetch missed events.
