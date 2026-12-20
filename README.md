@@ -1,12 +1,12 @@
 # mstack
 
-Agent skills for designing, auditing and documenting APIs. Written for Claude Code.
+Agent skills for designing, auditing and documenting APIs and CLIs.
 
 ## Skills
 
 | Skill | Use it to |
 |---|---|
-| [api-design](skills/api-design) | Design REST APIs: conventions, errors, security, production, QUERY |
+| [api-design](skills/api-design) | Choose a style and design the contract, conventions and security |
 | [api-audit](skills/api-audit) | Audit an existing API against its spec, docs and live behaviour |
 | [agent-api](skills/agent-api) | Make an API safe and useful for AI agents |
 | [openapi-docs](skills/openapi-docs) | Write and review OpenAPI documents |
@@ -14,17 +14,17 @@ Agent skills for designing, auditing and documenting APIs. Written for Claude Co
 
 ## Install
 
-Copy the skill folders into your Claude Code skills directory:
+Copy the skill folders into your agent's skills directory. For Claude Code that is `~/.claude/skills/`:
 
 ```bash
 cp -r skills/* ~/.claude/skills/
 ```
 
-Then ask Claude to audit an API, design an endpoint, or review a spec. Each skill loads when its description matches the request.
+Then ask your agent to audit an API, design an endpoint, or review a spec. Each skill loads when its description matches the request.
 
 ## Status
 
-Early. `api-audit` has run against two APIs. Expect rough edges.
+Early. `api-audit` has run against several real APIs. The other skills have had fewer runs. Expect rough edges.
 
 ## License
 
