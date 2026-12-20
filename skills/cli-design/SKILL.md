@@ -89,7 +89,7 @@ Document them, keep them distinct, and print them in `--help` or the docs. Map e
 
 ## Related formats
 
-HCLI (an expired IETF individual draft) and the CLI Agent Spec and clispec (community guides) are idea sources, not contracts. Keep OpenAPI as the source of truth, use the schema command for discovery, and follow clispec's principles for behaviour: structured output, stdout and stderr kept apart, and declared effects.
+Other formats for describing CLIs come and go, and none is a contract. Keep the API's OpenAPI document as the source of truth, use the schema command for discovery, and keep to the behaviour rules in this skill: structured output, stdout and stderr kept apart, and declared effects.
 
 ## Checklist
 

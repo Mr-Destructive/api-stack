@@ -1,6 +1,6 @@
 ---
 name: openapi-docs
-description: "Write or review OpenAPI 3.2 documents that people and AI agents can both read and use correctly: stable operation names, descriptions that say when to use an operation and what it changes, realistic examples, strict schemas, and linting. Use when writing or reviewing an OpenAPI spec, documenting endpoints, or making an API easier for agents to call correctly."
+description: "Write or review OpenAPI documents that people and AI agents can both read and use correctly: stable operation names, descriptions that say when to use an operation and what it changes, realistic examples, strict schemas, and linting. Use when writing or reviewing an OpenAPI spec, documenting endpoints, or making an API easier for agents to call correctly."
 ---
 
 # OpenAPI docs for humans and agents
@@ -11,8 +11,8 @@ Write plainly. Short sentences. No internal jargon. If a word would confuse a ne
 
 ## Version and tooling
 
-- Use **OpenAPI 3.2.0** (released September 2025). It is backwards compatible with 3.1 for most documents; the change is the `openapi:` version line.
-- Support varies by tool. Some renderers and generators only partly support 3.2 today. Check that your renderer shows everything you rely on, such as the `query` operation and tag hierarchy.
+- Use the newest OpenAPI version that your tooling fully supports, and declare it in the `openapi:` field.
+- Support varies by tool. Check that your renderer and generators show everything you rely on, such as the `query` operation, tag hierarchy, or streaming items. If a feature is not supported, say so in the report instead of assuming it works.
 - Lint on every change. Redocly CLI (`redocly lint`) and Spectral both work. Put the lint in CI and fail the build on errors.
 - No linter installed? Run a structural check instead: every `$ref` resolves, `operationId`s are unique, every request body sets `additionalProperties`. Say in the report that a full lint did not run.
 
@@ -23,7 +23,7 @@ Write plainly. Short sentences. No internal jargon. If a word would confuse a ne
 | `operationId` | Verb plus noun, camelCase, unique, **never renamed after release**. It is the name clients and agents use. | `listOrders`, `createOrder`, `cancelRun` |
 | `summary` | 3 to 8 words saying what it does. | "Create an order" |
 | `description` | Three parts, in this order: **when to use it**, **when not to** (and what to use instead), **what it changes** (reads only / creates a record / sends an email / charges a card). Add retry safety: "Safe to retry with the same `Idempotency-Key`." | See below |
-| `tags` | One tag per resource, with a one-line description for the tag. Use the 3.2 tag hierarchy for groups, if your tooling shows it. | `Orders` |
+| `tags` | One tag per resource, with a one-line description for the tag. Use tag groups or a tag hierarchy, if your spec version and tooling support them. | `Orders` |
 | `security` | Declared per operation. With `http` bearer auth, scopes go in `x-scope` instead (see below). | `orders:write` |
 | `responses` | Every success and every documented failure, including 401, 403, 404, 409, 422, 429 where they apply. | |
 
@@ -33,7 +33,7 @@ A good description, written plainly:
 
 A weak description, which agents misuse: "Updates order." This leaves out what changes, when to use it, and whether a retry is safe.
 
-**Scopes with bearer auth.** An `http` security scheme cannot list scopes in `security`. Set `x-scope` on every operation, not just some, and state the rule once in `info.description`. Use `x-scope` only for this case, since the standard has no other place for it.
+**Scopes the security scheme can't express.** Some schemes, such as plain `http` bearer, have no place for scopes in `security`. Then choose one extension field, for example `x-scope`, put it on every operation, and state the rule once in `info.description`. Check the spec first for a standard place; only add an extension when there is none.
 
 ## Parameters and schemas
 
@@ -51,16 +51,17 @@ A weak description, which agents misuse: "Updates order." This leaves out what c
 
 - Give **one realistic example** for each request body and each success response. Use real-looking values, not `string` or `foo`.
 - Use named `examples` when there are several cases, for example "minimal order" and "order with a discount".
-- OpenAPI 3.2 adds `dataValue` (the value as data) and `serializedValue` (the exact text on the wire). Use `serializedValue` when the wire format matters, such as dates, encoded lists or a QUERY body in a specific media type.
+- Newer OpenAPI versions add `dataValue` (the value as data) and `serializedValue` (the exact text on the wire). Use `serializedValue` when the wire format matters, such as dates, encoded lists or a QUERY body in a specific media type.
 - Add a failure example for the main error of each operation: a validation error, and what a conflict looks like.
 
-## Streaming responses (SSE)
+## Responses that are not one JSON document
 
-- **Version 3.2 or later:** describe each event with `itemSchema` on the `text/event-stream` media type. The `schema` can stay a plain string for the raw stream.
-- **Older versions:** use the `x-oai-itemSchema` extension from the OpenAPI extension registry, and say in `info.description` that it is an extension.
-- **Describe the wire, not an envelope.** SSE sends `event:` and `data:` lines. Make `event` an enum of the event names, and `data` the JSON for each event. Don't wrap them in an object the stream never sends.
-- Say how a client resumes, such as with `Last-Event-ID`, if the server supports it.
-- Check the exact rules in the OpenAPI specification for the version you use.
+Streams (such as server-sent events), line-delimited records, files and exports all need the same treatment:
+
+- **Declare the media type** the response actually sends, and describe each item or record, not only the whole body as one schema.
+- **Describe the wire format.** If the framing has fields the client reads (such as event names or line types), model them as they really appear. Don't wrap them in an object the server never sends.
+- **Say how a client resumes** after a dropped connection, if the server supports it.
+- **Use the spec's own mechanism.** Newer OpenAPI versions have a construct for per-item schemas on sequential media types. Older versions need an extension. Check the spec version you target and the extension registry, and note any extension in `info.description`.
 
 ## Errors
 
@@ -80,7 +81,7 @@ Document these wherever they apply, because agents and clients depend on them:
 
 ## QUERY routes
 
-If a read uses the QUERY method (RFC 10008), use the `query` operation (OpenAPI 3.2). Document three things in the description: the plain GET that does the same thing for simple cases, the media types accepted, and the difference between 400 (missing media type), 415 (media type not accepted) and 422 (valid body that cannot be run). The design reasons live in the `api-design` skill.
+If a read uses the QUERY method (RFC 10008), use the `query` operation, if your spec version defines it. Otherwise use an extension and say so. Document three things in the description: the plain GET that does the same thing for simple cases, the media types accepted, and the difference between 400 (missing media type), 415 (media type not accepted) and 422 (valid body that cannot be run). The design reasons live in the `api-design` skill.
 
 ## Deprecation
 
@@ -106,7 +107,7 @@ Agents pick operations by matching descriptions to goals, so:
 
 ## Checklist before publishing
 
-- [ ] `openapi: 3.2.0`; lint passes with no errors.
+- [ ] `openapi:` names the version you target; lint passes with no errors (or the report says a full lint did not run).
 - [ ] Every operation has a stable `operationId`, a `summary` and a `description` that says when to use it, when not to, what it changes, and whether a retry is safe.
 - [ ] Every request body has `additionalProperties: false` and marks its required fields.
 - [ ] Every fixed set of values is an enum.

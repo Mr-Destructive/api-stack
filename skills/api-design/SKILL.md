@@ -53,7 +53,7 @@ If none of these fit, say so in the design note and explain the trade-off. Don't
 
 1. **Audit what exists** (if there is an API). Call every route. List naming, verb, error, paging, auth and date inconsistencies, plus dead and undocumented routes and missing limits.
 2. **Write the design note.** Requirement, style verdict, resources, methods, error approach, auth scopes, limits. One line per non-obvious decision, including each QUERY yes or no.
-3. **Write the contract** in OpenAPI 3.2 (see the `openapi-docs` skill). Code implements the contract; clients consume it.
+3. **Write the contract** in OpenAPI, at the version your tooling fully supports (see the `openapi-docs` skill). Code implements the contract; clients consume it.
 4. **Build a shared layer first:** routing, validation, errors, paging, caching headers, CORS, limits, request ids. Endpoints compose it and don't reimplement it.
 5. **Implement endpoints** against the contract, reusing existing logic.
 6. **Contract-test every operation**, including error paths (references/conventions.md, Testing).
@@ -83,7 +83,7 @@ Rules and pitfalls: references/query-method.md.
 
 ## 4. Core conventions (details in references/conventions.md)
 
-- **Versioning:** a `/v1` prefix. Add things without a new version (new optional fields, new endpoints). Version only breaking changes. Old routes keep working during a migration, marked with `Deprecation` and a `Link` to the successor.
+- **Versioning:** pick one version scheme (for example a `/v1` path prefix) and never mix schemes. Add things without a new version (new optional fields, new endpoints). Version only breaking changes. Old routes keep working during a migration, marked with `Deprecation` and a `Link` to the successor.
 - **Names:** plural nouns for collections (`/v1/orders/{id}`). Verbs appear only in action sub-resources. One naming style for all fields.
 - **Long-running work** is a resource: create it, read its status, stream its events, cancel it. Say how the result arrives: a content URL, when it expires, and the format. A job that is done but has no result link is incomplete.
 - **Partial updates (`PATCH`):** declare the patch format in the contract, either JSON Merge Patch or JSON Patch. Say how `null` is handled, since in merge patch it removes a field. Pair `PATCH` with `If-Match` on versioned resources.
