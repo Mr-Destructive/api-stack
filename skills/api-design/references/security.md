@@ -7,7 +7,7 @@ For every endpoint, answer: who can call it, with what input, how much, how ofte
 ## Access control
 
 - Every route's auth and scope match the contract. Public routes are a short, explicit list.
-- Check ownership of every resource fetched by id, including nested and indirect paths (events, exports, replays, search results). Foreign ids return 404.
+- Check ownership of every resource fetched by id, including nested and indirect paths (events, exports, replays, search results). Foreign ids return 404 (*opinion*: 403 is also defensible).
 - Tokens must not mint more powerful tokens. Work done on a caller's behalf (jobs, agents) is limited to that caller's scopes.
 - Changing where a stored integration points discards its stored credentials.
 - Anything that acts as another identity must not be triggerable from client input.

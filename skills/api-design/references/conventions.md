@@ -13,7 +13,7 @@ Defaults that work well together. To deviate, write the reason down and apply th
 
 - One version scheme. Breaking changes need a new version. Additive changes (new optional fields, new endpoints) don't.
 - Clients must ignore unknown fields. Servers must not give an existing field a new meaning.
-- When replacing a route, keep the old one working as an alias. Mark it with a Deprecation header, a Sunset header if the date is known, and a `Link` with `rel="successor-version"`.
+- When replacing a route, keep the old one working as an alias. Mark it with a [Deprecation header (RFC 9745)](https://www.rfc-editor.org/rfc/rfc9745.html), a Sunset header if the date is known, and a `Link` with `rel="successor-version"`.
 
 ## Resources and methods
 
@@ -70,6 +70,7 @@ Use RFC 9457 `application/problem+json` for every error:
 ## Retries and idempotency
 
 - GET, HEAD, OPTIONS, QUERY, PUT and DELETE are idempotent by definition. Keep them that way.
+- Prior art for the pattern: [Stripe documents it](https://docs.stripe.com/api/idempotent_requests), and [Google AIP-155](https://google.aip.dev/155) uses a `request_id` field. An [IETF draft for the header](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) exists; its current status is unconfirmed.
 - Creating POSTs accept `Idempotency-Key`. Store the outcome per caller and key, for a bounded time, and replay it. Never store secrets in a replay record. A replayed request that would create a token gets 409.
 
 ## Limits
@@ -88,7 +89,7 @@ Use RFC 9457 `application/problem+json` for every error:
 - Declare scopes per operation in the contract, and enforce them from the contract.
 - A token can never create a token with more scopes or a longer life than itself.
 - Don't write to the token record on every auth check. That races with revocation. Track usage separately.
-- Another caller's resource returns 404, the same as a missing one.
+- Another caller's resource returns 404, the same as a missing one. *Opinion:* a common choice. 403 is also defensible, though it tells callers the id exists.
 - Browser sessions use `HttpOnly`, `Secure` and `SameSite` cookies, plus an origin check on every state-changing request.
 - CORS: `Access-Control-Allow-Origin: *` only for public APIs without credentials. Never reflect arbitrary origins together with credentials.
 

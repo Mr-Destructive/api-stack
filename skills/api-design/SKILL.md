@@ -73,7 +73,7 @@ If you reach step 4, keep a plain GET for the simple case, and record the decisi
 
 Details and examples are in `references/conventions.md`.
 
-- **Versioning:** one scheme, such as a `/v1` prefix. Additive changes need no new version. Breaking changes do. Retired routes keep working, with a Deprecation header and a link to the successor.
+- **Versioning:** one scheme, such as a `/v1` prefix. Additive changes need no new version. Breaking changes do. Retired routes keep working, with a Deprecation header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745.html)) and a link to the successor.
 - **Names:** plural nouns for collections. Verbs only in action sub-resources. One naming style for all fields.
 - **Dates and money:** timestamps in ISO 8601 UTC. Money as integer minor units plus a currency code. Never floats.
 - **Errors:** one problem-details shape (RFC 9457) for every error, with a stable `type`, a `request_id`, and field-level errors.
