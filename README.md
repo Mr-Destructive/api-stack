@@ -1,6 +1,6 @@
-# mstack
+# api-stack
 
-Agent skills for designing, auditing and documenting APIs and CLIs.
+Agent skills for designing, auditing and documenting APIs and CLIs. Run `scripts/check-skills.sh` to check them.
 
 ## Skills
 

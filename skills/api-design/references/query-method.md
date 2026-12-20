@@ -45,7 +45,7 @@ Signs it earns its place:
 6. **CORS:** QUERY isn't safelisted, so browsers send a preflight. Include it in `Access-Control-Allow-Methods`. Answer OPTIONS with 204. Test cross-origin from a real browser.
 7. **Validate strictly.** Unknown keys are errors (422), not silently ignored. Cap body size while reading. Cap anything the query can multiply.
 8. **Same authorization as GET.** Safe doesn't mean public.
-9. **Document it.** If your spec version has a native `query` operation, use it. Otherwise use an extension, and say so in the guide. Document the GET twin and the 400, 415 and 422 split.
+9. **Document it.** Use the native `query` operation (OpenAPI 3.2), and say so in the guide. Document the GET twin and the 400, 415 and 422 split.
 10. **Clients:** add a typed helper rather than passing method strings at each call site.
 
 ## Fallback when a layer blocks QUERY

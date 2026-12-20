@@ -54,14 +54,21 @@ A missing feature is a result. Record it. Don't skip it.
 
 Each row of the scorecard in `references/report-template.md` gets one result. `not checked` needs a reason, and it is not a fail.
 
-Severity comes from the standard's wording:
+Every finding has two labels. **Kind** and **severity** are separate, and only standard violations count toward the scorecard.
+
+**Kind:**
+
+- **standard:** the rule is written in the `api-design` references. Quote it.
+- **opinion:** a recommended practice the standard doesn't require, or a judgment call. Examples: 404 rather than 403 for another caller's resource, or an idempotency key on every state-changing POST (the standard asks for it on creating POSTs). Report opinions in their own section. Don't count them as violations.
+
+**Severity** (standard violations only, from the wording):
 
 - **high:** "must", "never", "every", "always", "all", "only", or a flat rule where getting it wrong hurts security, data or money. A missing body cap, an unbounded list, a missing auth check, or a cross-user leak is high.
 - **medium:** "should", "prefer", "by default", or any rule with a stated exception.
 - **low:** style, naming, and status-code choices with no security or data impact. A 400 where the standard says 422 is low.
-- **ambiguous:** the standard is silent, or two rules conflict. Name both.
+- **ambiguous:** the standard is silent, or two rules conflict. Name both. Ambiguous items aren't violations.
 
-Quote the wording you matched. Don't invent a rule.
+Opinions get a severity of low or medium, and the label `opinion`. Quote the wording you matched. Don't invent a rule.
 
 Judgment cases:
 
@@ -73,7 +80,7 @@ Judgment cases:
 
 ## 4. QUERY fit
 
-Only for read operations with a body. It is one row in the scorecard. Ask in order (full rules: `api-design`, `references/query-method.md`):
+Only for read operations with a body. It is one row in the scorecard. Ask in order (full rules: the QUERY reference in the `api-design` skill):
 
 1. Does it change state? If yes, not QUERY.
 2. Is the input large or structured? Flat values and short lists that fit cleanly in a GET URL mean GET wins. Nested objects and maps keyed by input don't fit.

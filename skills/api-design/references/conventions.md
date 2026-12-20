@@ -70,7 +70,7 @@ Use RFC 9457 `application/problem+json` for every error:
 ## Retries and idempotency
 
 - GET, HEAD, OPTIONS, QUERY, PUT and DELETE are idempotent by definition. Keep them that way.
-- POSTs that change state accept `Idempotency-Key`. Store the outcome per caller and key, for a bounded time, and replay it. Never store secrets in a replay record. A replayed request that would create a token gets 409.
+- Creating POSTs accept `Idempotency-Key`. Store the outcome per caller and key, for a bounded time, and replay it. Never store secrets in a replay record. A replayed request that would create a token gets 409.
 
 ## Limits
 

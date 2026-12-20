@@ -1,6 +1,6 @@
 ---
 name: agent-api
-description: Make an API or MCP tools safe and useful for AI agents: a small set of operations, recoverable errors, previewable and repeatable writes, small responses, and clear untrusted content. Use when exposing endpoints or tools to agents, or reviewing agent readiness.
+description: Make an API or MCP tools safe and useful for AI agents: a small tool set, recoverable errors, safe repeatable writes, small responses, clear untrusted content. Use when exposing endpoints or tools to agents, or reviewing agent readiness.
 ---
 
 # Agent-ready APIs
@@ -9,7 +9,7 @@ An agent is an HTTP client that works from the description each time it plans a 
 
 So an agent-ready API **says exactly what each operation does, keeps the menu small, makes every failure recoverable, and makes every write safe to repeat or undo.**
 
-This builds on `api-design` and `openapi-docs`. The checklist comes from an IETF individual draft (2026). It is guidance, not a standard.
+This builds on `api-design` and `openapi-docs`. The checklist comes from *Design Considerations and Profile for HTTP APIs Consumed by AI Agents* by Madhava Gaikwad, an [IETF individual draft](https://datatracker.ietf.org/doc/draft-gaikwad-agent-friendly-http-api-profile/) (version -01, June 2026). It is a draft, not a standard, so treat it as guidance.
 
 ## Readiness checklist
 
@@ -79,6 +79,18 @@ Every error is a problem document with these fields:
 - Cursors, not page numbers, for anything that changes while it is read.
 - Limit what can be multiplied: page size, rows, batch items, nesting depth.
 - Summaries must be exact and labelled. Never give an agent a made-up count.
+
+## Tool shadowing
+
+When two tools have similar names or overlapping descriptions, an agent picks the wrong one. Give each tool one job and a distinct name. Add a "not this one" line that names the neighbour it could be confused with. Review the whole set for near-duplicates.
+
+## Tracing
+
+Accept a W3C `traceparent` header on every request. Pass it through, and log it with the request id. A run's calls can then be linked together in logs.
+
+## Cost-unit limits
+
+Limit in the units that cost something: tokens, bytes, rows, model calls and spend, not only requests per minute. When a budget runs out, return 429 with `Retry-After`, and name the budget that ran out in the problem's `detail`.
 
 ## Untrusted content
 

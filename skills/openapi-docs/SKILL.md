@@ -11,7 +11,7 @@ Write plainly. Short sentences. No jargon.
 
 ## Version and tooling
 
-- Declare the version you target in `openapi:`. Use the newest one your tooling fully supports.
+- New specs target **OpenAPI 3.2**, declared in `openapi:`. For an existing document, follow the version it declares, and don't rewrite it to 3.2 without a reason.
 - Check that your renderer and generators show what you rely on: QUERY operations, tag groups, streaming items. If something isn't supported, say so in the report.
 - Lint on every change, and fail CI on errors. Redocly and Spectral both work.
 - No linter installed? Run a structural check: every `$ref` resolves, `operationId`s are unique, and every request body sets `additionalProperties`. Say in the report that a full lint did not run.
@@ -52,7 +52,7 @@ Weak description, which agents misuse: "Updates order."
 - One realistic example for each request body and success response. Real-looking values, not `string` or `foo`.
 - Named `examples` for several cases, such as a minimal order and one with a discount.
 - A failure example for each operation's main error.
-- Newer OpenAPI versions add `dataValue` and `serializedValue`. Use `serializedValue` when the exact wire format matters.
+- OpenAPI 3.2 adds `dataValue` and `serializedValue`. Use `serializedValue` when the exact wire format matters.
 
 ## Errors
 
@@ -65,7 +65,7 @@ Weak description, which agents misuse: "Updates order."
 Document these wherever they apply:
 
 - `ETag` and `If-None-Match` on reads; `If-Match` on updates to versioned resources
-- `Idempotency-Key` on every POST that changes state, not only creates. Say whether a retry is safe even when no key is accepted.
+- `Idempotency-Key` on creating POSTs, and on other writes where a retry could repeat an effect. Say whether a retry is safe.
 - `Retry-After` and `RateLimit-*`
 - `Deprecation`, `Sunset`, and `Link` with `rel="successor-version"`
 - `Accept-Query` on QUERY routes
@@ -77,11 +77,11 @@ Streams (such as server-sent events), line-delimited records, files and exports:
 - Declare the media type the response really sends. Describe each item or record, not only the whole body as one schema.
 - Model the framing as it appears on the wire. Don't wrap it in an object the server never sends.
 - Say how a client resumes after a dropped connection, if the server supports it.
-- Use the spec's own mechanism for per-item schemas. Newer versions have one; older ones need an extension. Check the version you target and the extension registry, and note any extension in `info.description`.
+- Use the per-item schema construct from OpenAPI 3.2 (`itemSchema`) on sequential media types. Only for a document that declares an older version, use the extension registry entry, and note it in `info.description`.
 
 ## QUERY routes
 
-If a read uses QUERY, use the `query` operation if your spec version has it. Otherwise use an extension and say so. In the description, document three things: the GET twin for simple cases, the accepted media types, and the difference between 400 (missing media type), 415 (media type not accepted) and 422 (valid body that can't run). Design reasons are in `api-design`.
+If a read uses QUERY, use the native `query` operation (OpenAPI 3.2). In the description, document three things: the GET twin for simple cases, the accepted media types, and the difference between 400 (missing media type), 415 (media type not accepted) and 422 (valid body that can't run). Design reasons are in `api-design`.
 
 ## Deprecation
 
@@ -104,7 +104,7 @@ Mark a retired operation `deprecated: true`. Its first sentence names the replac
 
 ## Checklist
 
-- [ ] `openapi:` names the version you target. Lint passes (or the report says it didn't run).
+- [ ] `openapi:` names the version, 3.2 for new specs. Lint passes (or the report says it didn't run).
 - [ ] Every operation has an `operationId`, a `summary`, and a description covering use, non-use, effects and retry safety.
 - [ ] Request bodies set `additionalProperties: false` and mark required fields.
 - [ ] Fixed value sets are enums.

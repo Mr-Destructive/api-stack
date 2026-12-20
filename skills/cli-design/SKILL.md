@@ -50,7 +50,7 @@ Put `schema_version` at the top, and bump it on any breaking change. Generate th
 - Every command declares its effect. It appears in the schema and in `--help`.
 - Destructive commands need `--yes`, or an interactive confirmation at a terminal. With no terminal and no `--yes`, fail immediately with a distinct exit code. Never prompt and hang in a script.
 - Add `--dry-run` only where the API can preview the write. Otherwise say in `--help` and the schema that there is no preview.
-- Writes send an `Idempotency-Key`. Generate it once per intended action and print it, so a retry can reuse it.
+- Writes that a retry could repeat send an `Idempotency-Key`. Generate it once per intended action and print it, so a retry can reuse it.
 
 ## Exit codes
 

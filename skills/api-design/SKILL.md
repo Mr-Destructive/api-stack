@@ -79,7 +79,7 @@ Details and examples are in `references/conventions.md`.
 - **Errors:** one problem-details shape (RFC 9457) for every error, with a stable `type`, a `request_id`, and field-level errors.
 - **Lists:** cursor pagination with one response shape and a next link. Allowlisted sort. A default and a maximum page size.
 - **Caching:** `ETag` and `304` on reads. An explicit `Cache-Control` on every response. `If-Match` on updates to versioned resources.
-- **Retries:** `Idempotency-Key` on every POST that changes state. Say whether a retry is safe.
+- **Retries:** creating POSTs accept `Idempotency-Key`. Other writes where a retry could repeat an effect do too. Say whether a retry is safe.
 - **Limits:** cap request bodies while reading them, time out long work, cap results and repeats, and send rate-limit headers.
 - **Auth:** one scheme for machines (bearer tokens), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one.
 - **Partial updates:** declare the patch format (JSON Merge Patch or JSON Patch). Define what `null` means. Pair with `If-Match`.

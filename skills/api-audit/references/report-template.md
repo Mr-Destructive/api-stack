@@ -40,7 +40,7 @@ Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
 
 For each finding:
 
-- **[severity] <short title>**
+- **[standard or opinion, severity] <short title>**
   - Area: <scorecard area>
   - Rule: <standard section and the words it uses>
   - Evidence: <request and response snippet, or contract path and line>
