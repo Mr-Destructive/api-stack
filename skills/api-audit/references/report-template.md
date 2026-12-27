@@ -39,13 +39,32 @@ Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
 
 ## Findings
 
-For each finding:
+Standard violations only, most severe first:
 
-- **[standard or opinion, severity] <short title>**
+- **[standard, severity] <short title>**
   - Area: <scorecard area>
   - Rule: <standard section and the words it uses>
   - Evidence: <request and response snippet, or contract path and line>
   - Inferred: yes / no
+
+## Opinions
+
+Practices the standard doesn't require. Not counted in the scorecard.
+
+- **[opinion, low or medium] <short title>**
+  - Why: <one line>
+  - Evidence: <request and response snippet, or contract path and line>
+
+## Ambiguous
+
+- **[ambiguous] <short title>**
+  - Rules: <the two rules that conflict, or "standard is silent">
+  - Evidence: <what you saw>
+
+## Agent readiness
+
+| # | Checklist item | yes / no / n/a / not checked | Note |
+|---|---|---|---|
 
 ## Not checked
 
@@ -53,11 +72,17 @@ For each finding:
 
 ## Requests sent
 
-- GET: <count>
-- HEAD: <count>
-- OPTIONS: <count>
-- QUERY: <count>, with which routes
-- POST / PUT / PATCH / DELETE: <count, and whether any were approved>
+One line per method, then the total. Keep this format exactly.
+
+- GET: <n>
+- HEAD: <n>
+- OPTIONS: <n>
+- QUERY: <n> (which routes, and why)
+- POST: <n> (which routes, and the docs that say each stores nothing)
+- PUT: 0
+- PATCH: 0
+- DELETE: 0
+- Total: <n> of <budget>
 
 ## Next steps
 

@@ -69,6 +69,9 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     doc = load(sys.argv[1])
+    if not isinstance(doc, dict) or not ("openapi" in doc or "swagger" in doc) or "paths" not in doc:
+        sys.exit("Not an OpenAPI document. If you downloaded it, follow redirects "
+                 "(curl -L) and check the file starts with an openapi or swagger field.")
     resolve = make_resolver(doc)
     s = Counter()
     methods = Counter()
@@ -101,9 +104,19 @@ def main():
                     headers_seen["request:" + name] += 1
 
         body = resolve(op.get("requestBody") or {})
-        if body:
+        content = (body.get("content") or {}) if isinstance(body, dict) else {}
+        schemas = [resolve((m or {}).get("schema") or {}) for m in content.values()]
+        empty = bool(content) and all(
+            isinstance(sc, dict) and not sc.get("properties") and not any(
+                k in sc for k in ("items", "oneOf", "anyOf", "allOf", "$ref", "additionalProperties")
+                if not (k == "additionalProperties" and sc.get(k) is False))
+            for sc in schemas)
+        if content and empty:
+            s["empty_request_bodies"] += 1
+        elif content:
             s["request_bodies"] += 1
-            content = body.get("content") or {}
+            if method in ("get", "head", "delete"):
+                s["request_bodies_on_get_head_delete"] += 1
             examples = False
             strict = False
             for media in content.values():
@@ -127,11 +140,27 @@ def main():
                     s["success_responses_with_example"] += 1
             if code.startswith(("4", "5")) or code == "default":
                 s["error_responses"] += 1
+                s["error_responses_default_only" if code == "default" else "error_responses_specific"] += 1
                 for mt in content:
                     error_media[mt] += 1
             for h in (resp.get("headers") or {}):
                 if h.lower() in WATCH_HEADERS:
                     headers_seen["response:" + h.lower()] += 1
+
+    # Every local $ref must resolve.
+    unresolved = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/") and resolve({"$ref": ref}) == {}:
+                unresolved.append(ref)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(doc)
 
     tags = doc.get("tags") or []
     schemes = (doc.get("components") or {}).get("securitySchemes") or {}
@@ -140,8 +169,15 @@ def main():
         "title": (doc.get("info") or {}).get("title"),
         "paths": len(doc.get("paths") or {}),
         "operations_by_method": dict(methods.most_common()),
-        "counts": dict(s),
+        "counts": {k: s.get(k, 0) for k in (
+            "operations", "missing_operationId", "missing_summary", "missing_description",
+            "deprecated", "operation_level_security", "request_bodies", "empty_request_bodies",
+            "request_bodies_on_get_head_delete", "request_bodies_with_example",
+            "request_bodies_strict", "success_responses", "success_responses_with_example",
+            "error_responses", "error_responses_specific", "error_responses_default_only")},
         "duplicate_operationIds": sorted(k for k, v in op_ids.items() if v > 1)[:20],
+        "unresolved_refs": len(unresolved),
+        "unresolved_ref_examples": sorted(set(unresolved))[:5],
         "error_response_media_types": dict(error_media.most_common(10)),
         "headers_documented": dict(sorted(headers_seen.items())),
         "tags": len(tags),

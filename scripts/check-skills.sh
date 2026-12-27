@@ -41,7 +41,7 @@ for dir in skills/*/; do
 done
 
 # No machine-specific or personal paths anywhere in the repo.
-if grep -rnE '/home/|/tmp/|scratchpad|/Users/' --exclude-dir=.git --exclude-dir=.github --exclude=check-skills.sh . ; then
+if grep -rnE '/home/|/tmp/|scratchpad|/Users/' --exclude-dir=.git --exclude-dir=.github --exclude-dir=__pycache__ --exclude-dir=out --exclude=check-skills.sh . ; then
   err "machine-specific path found (see above)"
 fi
 

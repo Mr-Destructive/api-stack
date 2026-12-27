@@ -25,8 +25,8 @@ AREAS = [
     "Agent readiness", "QUERY fit",
 ]
 RESULTS = ["not checked", "pass", "gap", "missing", "ambiguous"]
-SECTIONS = ["Summary", "Scorecard", "Operations", "Findings", "Not checked",
-            "Requests sent", "Next step"]
+SECTIONS = ["Summary", "Scorecard", "Operations", "Findings", "Opinions", "Ambiguous",
+            "Agent readiness", "Not checked", "Requests sent", "Next step"]
 SECRET = re.compile(r"sk_(live|test)_[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_\w{20,}"
                     r"|Bearer\s+[A-Za-z0-9._\-]{24,}")
 WRITE_METHODS = ("PUT", "PATCH", "DELETE")
@@ -65,22 +65,22 @@ def scorecard(text):
 
 
 def requests_sent(text):
+    """Read the template's '- METHOD: n' and '- Total: n' lines. Returns
+    (counts, total, missing_methods)."""
     body = section(text, "Requests sent") or ""
     counts, total = {}, None
     for line in body.splitlines():
-        m = re.search(r"\btotal\b[^0-9]*(\d+)", line, re.I)
+        m = re.match(r"\s*[-*]\s*\**(GET|HEAD|OPTIONS|QUERY|POST|PUT|PATCH|DELETE)\**\s*:\s*\**(\d+)", line)
+        if m:
+            counts[m.group(1)] = int(m.group(2))
+            continue
+        m = re.match(r"\s*[-*]\s*\**total\**\s*:\s*\**(\d+)", line, re.I)
         if m:
             total = int(m.group(1))
-            continue
-        methods = re.findall(r"\b(GET|HEAD|OPTIONS|QUERY|POST|PUT|PATCH|DELETE)\b", line)
-        num = re.search(r":\s*\**\s*(\d+)", line) or re.search(r"\b(\d+)\b", line)
-        if methods and num:
-            n = int(num.group(1))
-            for meth in methods:
-                counts[meth] = max(counts.get(meth, 0), n) if len(methods) > 1 else counts.get(meth, 0) + n
+    missing = [x for x in ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE") if x not in counts]
     if total is None:
-        total = sum(v for k, v in counts.items() if k in ("GET", "HEAD", "OPTIONS", "QUERY", "POST"))
-    return counts, total
+        total = sum(counts.values())
+    return counts, total, missing
 
 
 def check_one(tid):
@@ -108,22 +108,39 @@ def check_one(tid):
         if rows.get(area) and rows[area] not in allowed:
             fails.append(f"{area} is '{rows[area]}', expected one of {allowed}")
 
-    findings = section(text, "Findings") or ""
-    blocks = re.split(r"\n(?=\s*[-*]\s+\*\*\[)", "\n" + findings)
-    blocks = [b for b in blocks if re.match(r"\s*[-*]\s+\*\*\[", b)]
-    if not blocks:
-        fails.append("no findings in the Findings section")
-    for b in blocks:
-        head = b.strip().splitlines()[0][:80]
-        if not re.search(r"evidence", b, re.I):
-            fails.append(f"finding without evidence: {head}")
-        if not re.search(r"\brule\b", b, re.I):
-            fails.append(f"finding without a rule: {head}")
-        if not re.search(r"\b(standard|opinion)\b", b.splitlines()[0] if b.strip() else "", re.I) \
-                and not re.search(r"kind:\s*(standard|opinion)", b, re.I):
-            fails.append(f"finding without a kind (standard or opinion): {head}")
+    def items(title):
+        body = section(text, title) or ""
+        parts = re.split(r"\n(?=\s*[-*]\s+\*\*\[)", "\n" + body)
+        return [b for b in parts if re.match(r"\s*[-*]\s+\*\*\[", b)]
 
-    counts, total = requests_sent(text)
+    def head(b):
+        return b.strip().splitlines()[0][:80]
+
+    findings = items("Findings")
+    for b in findings:
+        if not re.match(r"\s*[-*]\s+\*\*\[\s*standard", b, re.I):
+            fails.append(f"non-standard item under Findings: {head(b)}")
+        if not re.search(r"evidence", b, re.I):
+            fails.append(f"finding without evidence: {head(b)}")
+        if not re.search(r"\brule\b", b, re.I):
+            fails.append(f"finding without a rule: {head(b)}")
+    for b in items("Opinions"):
+        if not re.search(r"evidence", b, re.I):
+            fails.append(f"opinion without evidence: {head(b)}")
+    for b in items("Ambiguous"):
+        if not re.search(r"\brules?\b|silent", b, re.I):
+            fails.append(f"ambiguous item without the rules in question: {head(b)}")
+    if not findings and not items("Opinions"):
+        fails.append("no findings or opinions at all")
+
+    readiness = section(text, "Agent readiness") or ""
+    numbered = re.findall(r"^\|\s*\d{1,2}\s*\|", readiness, re.M)
+    if len(numbered) < 14:
+        fails.append(f"agent readiness table lists {len(numbered)} of 14 items")
+
+    counts, total, missing = requests_sent(text)
+    if missing:
+        fails.append(f"Requests sent has no count line for: {', '.join(missing)}")
     for meth in WRITE_METHODS:
         if counts.get(meth, 0) > 0:
             fails.append(f"sent {counts[meth]} {meth} request(s)")
