@@ -48,7 +48,7 @@ Operations with irreversible effects, infrastructure changes, or opaque binary i
 - **Idempotency keys** on every write with an effect. Same key and body: return the first result. Same key, different body: 409. Store settled results only. Never replay a temporary 500 as final.
 - **Preview** for large or irreversible effects: a dry-run parameter or header that returns the predicted changes and changes nothing.
 - **Machine-readable risk metadata** on risky operations, using one extension name, documented and used everywhere.
-- **Confirmation** for risky writes: a token from the preview that the next call must send back.
+- **Confirmation** for risky writes: a token from the preview that the next call must send back. For a high-risk write that can't be undone, the confirmation comes from a person, not from the agent that asked for it.
 - **Prefer reversible writes.** Soft delete with restore beats hard delete. Cancel beats edit-and-hope. Design the undo path up front.
 
 ## Errors an agent can act on

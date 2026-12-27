@@ -1,0 +1,1200 @@
+{
+  "schema_version": "1.0.0",
+  "tool": "pets",
+  "api": {
+    "title": "Swagger Petstore - OpenAPI 3.0",
+    "version": "1.0.27",
+    "openapi": "https://petstore3.swagger.io/api/v3/openapi.json"
+  },
+  "global_flags": [
+    {
+      "name": "--json",
+      "kind": "flag",
+      "type": "boolean",
+      "required": false,
+      "description": "Print JSON on stdout: the result on success, the error document on failure.",
+      "default": false
+    },
+    {
+      "name": "--base-url",
+      "kind": "flag",
+      "type": "url",
+      "required": false,
+      "description": "API base URL. Env PETS_BASE_URL.",
+      "default": "https://petstore3.swagger.io/api/v3"
+    },
+    {
+      "name": "--profile",
+      "kind": "flag",
+      "type": "string",
+      "required": false,
+      "description": "Config and credential profile. Env PETS_PROFILE.",
+      "default": "default"
+    },
+    {
+      "name": "--timeout",
+      "kind": "flag",
+      "type": "duration",
+      "required": false,
+      "description": "Per-request timeout. Env PETS_TIMEOUT.",
+      "default": "30s"
+    },
+    {
+      "name": "--no-color",
+      "kind": "flag",
+      "type": "boolean",
+      "required": false,
+      "description": "Disable colour. NO_COLOR is also honoured.",
+      "default": false
+    },
+    {
+      "name": "--help",
+      "kind": "flag",
+      "type": "boolean",
+      "required": false,
+      "description": "Show help with examples."
+    },
+    {
+      "name": "--version",
+      "kind": "flag",
+      "type": "boolean",
+      "required": false,
+      "description": "Print the version."
+    }
+  ],
+  "exit_codes": {
+    "0": "Success",
+    "1": "Error the caller can't fix by changing input (5xx, other, 401/403: run `pets auth login`)",
+    "2": "Usage error",
+    "3": "Not found (404)",
+    "4": "Rejected by the API (400, 409, 412, 422) or unavailable (429, 503); only 429 and 503 may succeed after a wait",
+    "5": "Network failure",
+    "6": "Confirmation required: destructive command with no terminal and no --yes",
+    "130": "Interrupted"
+  },
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 198772
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "example": 7
+          },
+          "shipDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "Order Status",
+            "example": "approved",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "xml": {
+          "name": "order"
+        }
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Dogs"
+          }
+        },
+        "xml": {
+          "name": "category"
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "username": {
+            "type": "string",
+            "example": "theUser"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "James"
+          },
+          "email": {
+            "type": "string",
+            "example": "john@email.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "12345"
+          },
+          "phone": {
+            "type": "string",
+            "example": "12345"
+          },
+          "userStatus": {
+            "type": "integer",
+            "description": "User Status",
+            "format": "int32",
+            "example": 1
+          }
+        },
+        "xml": {
+          "name": "user"
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "xml": {
+          "name": "tag"
+        }
+      },
+      "Pet": {
+        "required": [
+          "name",
+          "photoUrls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "name": {
+            "type": "string",
+            "example": "doggie"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "photoUrls": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "string",
+              "xml": {
+                "name": "photoUrl"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "pet status in the store",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ]
+          }
+        },
+        "xml": {
+          "name": "pet"
+        }
+      },
+      "ApiResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "xml": {
+          "name": "##default"
+        }
+      }
+    }
+  },
+  "commands": [
+    {
+      "name": "pet add",
+      "description": "Add a new pet to the store.",
+      "when_to_use": "Add a new pet to the store. Not idempotent and the API accepts no Idempotency-Key, so the CLI never retries it. If the body sets id, a repeat overwrites that pet.",
+      "operation_id": "addPet",
+      "http": {
+        "method": "POST",
+        "path": "/pet"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body read from this path, or '-' for stdin. Must match #/components/schemas/Pet.",
+          "maps_to": "requestBody",
+          "body_schema": "#/components/schemas/Pet"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Pet"
+      },
+      "errors": {
+        "400": "Invalid input",
+        "422": "Validation exception",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet update",
+      "description": "Update an existing pet.",
+      "when_to_use": "Update an existing pet by Id. Full replacement by the id in the body. Fetch with `pets pet get` first and edit the result.",
+      "operation_id": "updatePet",
+      "http": {
+        "method": "PUT",
+        "path": "/pet"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body read from this path, or '-' for stdin. Must match #/components/schemas/Pet.",
+          "maps_to": "requestBody",
+          "body_schema": "#/components/schemas/Pet"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Pet"
+      },
+      "errors": {
+        "400": "Invalid ID supplied",
+        "404": "Pet not found",
+        "422": "Validation exception",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet find-by-status",
+      "description": "Finds Pets by status.",
+      "when_to_use": "Multiple status values can be provided with comma separated strings. Not paginated: the API returns every match.",
+      "operation_id": "findPetsByStatus",
+      "http": {
+        "method": "GET",
+        "path": "/pet/findByStatus"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "--status",
+          "kind": "flag",
+          "type": "enum",
+          "required": false,
+          "description": "Pet status to match. Repeat the flag for several; sent comma separated.",
+          "enum": [
+            "available",
+            "pending",
+            "sold"
+          ],
+          "default": "available",
+          "repeatable": true,
+          "maps_to": "query.status"
+        }
+      ],
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Pet"
+        }
+      },
+      "errors": {
+        "400": "Invalid status value",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet find-by-tags",
+      "description": "Finds Pets by tags.",
+      "when_to_use": "Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3 for testing. Not paginated: the API returns every match.",
+      "operation_id": "findPetsByTags",
+      "http": {
+        "method": "GET",
+        "path": "/pet/findByTags"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "--tag",
+          "kind": "flag",
+          "type": "string",
+          "required": true,
+          "description": "Tag name to match. Repeat the flag for several; sent comma separated.",
+          "repeatable": true,
+          "maps_to": "query.tags"
+        }
+      ],
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Pet"
+        }
+      },
+      "errors": {
+        "400": "Invalid tag value",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet get",
+      "description": "Find pet by ID.",
+      "when_to_use": "Returns a single pet.",
+      "operation_id": "getPetById",
+      "http": {
+        "method": "GET",
+        "path": "/pet/{petId}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "api_key",
+          "scopes": []
+        },
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the pet to return.",
+          "format": "int64"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Pet"
+      },
+      "errors": {
+        "400": "Invalid ID supplied",
+        "404": "Pet not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet update-form",
+      "description": "Updates a pet in the store with form data.",
+      "when_to_use": "Updates a pet resource based on the form data. Changes only the given fields. At least one of --name or --status is required.",
+      "operation_id": "updatePetWithForm",
+      "http": {
+        "method": "POST",
+        "path": "/pet/{petId}"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the pet to update.",
+          "format": "int64"
+        },
+        {
+          "name": "--name",
+          "kind": "flag",
+          "type": "string",
+          "required": false,
+          "description": "New name for the pet.",
+          "maps_to": "query.name"
+        },
+        {
+          "name": "--status",
+          "kind": "flag",
+          "type": "string",
+          "required": false,
+          "description": "New status for the pet (the API does not restrict this field to an enum here).",
+          "maps_to": "query.status"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Pet"
+      },
+      "errors": {
+        "400": "Invalid input",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet delete",
+      "description": "Deletes a pet.",
+      "when_to_use": "Delete a pet. Cannot be undone and has no preview.",
+      "operation_id": "deletePet",
+      "http": {
+        "method": "DELETE",
+        "path": "/pet/{petId}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": true,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the pet to delete.",
+          "format": "int64"
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm the deletion. Required when stdin is not a terminal; otherwise the command exits 6 without calling the API.",
+          "default": false
+        }
+      ],
+      "output": {
+        "type": "null"
+      },
+      "errors": {
+        "400": "Invalid pet value",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "pet upload-image",
+      "description": "Uploads an image.",
+      "when_to_use": "Upload image of the pet. Not idempotent: each call adds an image. Never retried.",
+      "operation_id": "uploadFile",
+      "http": {
+        "method": "POST",
+        "path": "/pet/{petId}/uploadImage"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "petstore_auth",
+          "scopes": [
+            "write:pets",
+            "read:pets"
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the pet to attach the image to.",
+          "format": "int64"
+        },
+        {
+          "name": "--image",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "Image file to upload, or '-' for stdin. Sent as application/octet-stream.",
+          "maps_to": "requestBody"
+        },
+        {
+          "name": "--additional-metadata",
+          "kind": "flag",
+          "type": "string",
+          "required": false,
+          "description": "Free-text metadata stored with the image.",
+          "maps_to": "query.additionalMetadata"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/ApiResponse"
+      },
+      "errors": {
+        "400": "No file uploaded",
+        "404": "Pet not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "store inventory",
+      "description": "Returns pet inventories by status.",
+      "when_to_use": "Returns a map of status codes to quantities. Map of status to count.",
+      "operation_id": "getInventory",
+      "http": {
+        "method": "GET",
+        "path": "/store/inventory"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [
+        {
+          "scheme": "api_key",
+          "scopes": []
+        }
+      ],
+      "arguments": [],
+      "output": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "errors": {
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "store order place",
+      "description": "Place an order for a pet.",
+      "when_to_use": "Place a new order in the store. Not idempotent and the API accepts no Idempotency-Key, so the CLI never retries it.",
+      "operation_id": "placeOrder",
+      "http": {
+        "method": "POST",
+        "path": "/store/order"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body read from this path, or '-' for stdin. Must match #/components/schemas/Order.",
+          "maps_to": "requestBody",
+          "body_schema": "#/components/schemas/Order"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Order"
+      },
+      "errors": {
+        "400": "Invalid input",
+        "422": "Validation exception",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "store order get",
+      "description": "Find purchase order by ID.",
+      "when_to_use": "For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.",
+      "operation_id": "getOrderById",
+      "http": {
+        "method": "GET",
+        "path": "/store/order/{orderId}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "order-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the order to return.",
+          "format": "int64"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/Order"
+      },
+      "errors": {
+        "400": "Invalid ID supplied",
+        "404": "Order not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "store order delete",
+      "description": "Delete purchase order by identifier.",
+      "when_to_use": "For valid response try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors. Cannot be undone and has no preview.",
+      "operation_id": "deleteOrder",
+      "http": {
+        "method": "DELETE",
+        "path": "/store/order/{orderId}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": true,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "order-id",
+          "kind": "positional",
+          "type": "integer",
+          "required": true,
+          "description": "ID of the order to delete.",
+          "format": "int64"
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm the deletion. Required when stdin is not a terminal; otherwise the command exits 6 without calling the API.",
+          "default": false
+        }
+      ],
+      "output": {
+        "type": "null"
+      },
+      "errors": {
+        "400": "Invalid ID supplied",
+        "404": "Order not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user create",
+      "description": "Create user.",
+      "when_to_use": "This can only be done by the logged in user. Not retried. The body's password field is a secret: pass it in the file, never as a flag.",
+      "operation_id": "createUser",
+      "http": {
+        "method": "POST",
+        "path": "/user"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body read from this path, or '-' for stdin. Must match #/components/schemas/User.",
+          "maps_to": "requestBody",
+          "body_schema": "#/components/schemas/User"
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/User"
+      },
+      "errors": {
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user create-with-list",
+      "description": "Creates list of users with given input array.",
+      "when_to_use": "Creates list of users with given input array. Not retried.",
+      "operation_id": "createUsersWithListInput",
+      "http": {
+        "method": "POST",
+        "path": "/user/createWithList"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON array of users read from this path, or '-' for stdin.",
+          "maps_to": "requestBody",
+          "body_schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          }
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/User"
+      },
+      "errors": {
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user login",
+      "description": "Logs user into the system.",
+      "when_to_use": "Log into the system. Creates a server session. The API takes the password in the query string, so it can reach server and proxy logs.",
+      "operation_id": "loginUser",
+      "http": {
+        "method": "GET",
+        "path": "/user/login"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "retried_automatically": false,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--username",
+          "kind": "flag",
+          "type": "string",
+          "required": true,
+          "description": "User name to sign in as.",
+          "maps_to": "query.username"
+        },
+        {
+          "name": "--password-stdin",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Read the password from stdin. Otherwise it comes from PETS_PASSWORD, or a hidden prompt at a terminal. There is no --password flag.",
+          "default": false,
+          "maps_to": "query.password"
+        }
+      ],
+      "output": {
+        "type": "string",
+        "description": "Session token. Rate limit and expiry come from the X-Rate-Limit and X-Expires-After headers and are added to the JSON output as rate_limit and expires_after."
+      },
+      "errors": {
+        "400": "Invalid username/password supplied",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user logout",
+      "description": "Logs out current logged in user session.",
+      "when_to_use": "Log user out of the system. Ends the current server session.",
+      "operation_id": "logoutUser",
+      "http": {
+        "method": "GET",
+        "path": "/user/logout"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [],
+      "output": {
+        "type": "null"
+      },
+      "errors": {
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user get",
+      "description": "Get user by user name.",
+      "when_to_use": "Get user detail based on username.",
+      "operation_id": "getUserByName",
+      "http": {
+        "method": "GET",
+        "path": "/user/{username}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name to return."
+        }
+      ],
+      "output": {
+        "$ref": "#/components/schemas/User"
+      },
+      "errors": {
+        "400": "Invalid username supplied",
+        "404": "User not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user update",
+      "description": "Update user resource.",
+      "when_to_use": "This can only be done by the logged in user. Full replacement. The body's password field is a secret: pass it in the file.",
+      "operation_id": "updateUser",
+      "http": {
+        "method": "PUT",
+        "path": "/user/{username}"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name to update."
+        },
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body read from this path, or '-' for stdin. Must match #/components/schemas/User.",
+          "maps_to": "requestBody",
+          "body_schema": "#/components/schemas/User"
+        }
+      ],
+      "output": {
+        "type": "null"
+      },
+      "errors": {
+        "400": "bad request",
+        "404": "user not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "user delete",
+      "description": "Delete user resource.",
+      "when_to_use": "This can only be done by the logged in user. Cannot be undone and has no preview.",
+      "operation_id": "deleteUser",
+      "http": {
+        "method": "DELETE",
+        "path": "/user/{username}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "retried_automatically": true,
+      "dry_run": false,
+      "requires_confirmation": true,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name to delete."
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm the deletion. Required when stdin is not a terminal; otherwise the command exits 6 without calling the API.",
+          "default": false
+        }
+      ],
+      "output": {
+        "type": "null"
+      },
+      "errors": {
+        "400": "Invalid username supplied",
+        "404": "User not found",
+        "default": "Unexpected error"
+      }
+    },
+    {
+      "name": "auth login",
+      "description": "Store credentials for later commands.",
+      "when_to_use": "Reads an API key from stdin (--api-key-stdin) or runs the OAuth implicit flow in a browser (--oauth, with --scope). Writes the credential file with mode 0600. No API call besides the OAuth redirect.",
+      "operation_id": null,
+      "http": null,
+      "effect": "write",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--api-key-stdin",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Read the API key from stdin.",
+          "default": false
+        },
+        {
+          "name": "--oauth",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Sign in with OAuth in a browser.",
+          "default": false
+        },
+        {
+          "name": "--scope",
+          "kind": "flag",
+          "type": "enum",
+          "required": false,
+          "description": "OAuth scope to request. Repeatable.",
+          "enum": [
+            "read:pets",
+            "write:pets"
+          ],
+          "repeatable": true,
+          "default": [
+            "read:pets",
+            "write:pets"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "auth logout",
+      "description": "Delete stored credentials.",
+      "when_to_use": "Removes the credential file for the active profile. Local only.",
+      "operation_id": null,
+      "http": null,
+      "effect": "destructive",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": true,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm. Required when stdin is not a terminal.",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "auth whoami",
+      "description": "Show which credential the next command will use.",
+      "when_to_use": "Prints credential type, its source (flag, env or file), profile, base URL, OAuth scopes and expiry. The API has no identity endpoint, so this does not prove the credential works; run `pets store inventory` for that.",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": []
+    },
+    {
+      "name": "config get",
+      "description": "Show a config value and where it came from.",
+      "when_to_use": "Keys: base_url, timeout, profile, output.",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "Config key."
+        }
+      ]
+    },
+    {
+      "name": "config set",
+      "description": "Write a value to the config file.",
+      "when_to_use": "Never accepts secrets; use `pets auth login`.",
+      "operation_id": null,
+      "http": null,
+      "effect": "write",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "Config key: base_url, timeout or output."
+        },
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "New value."
+        }
+      ]
+    },
+    {
+      "name": "schema",
+      "description": "Describe every command as JSON.",
+      "when_to_use": "Call once to discover the whole CLI. Generated from the Petstore OpenAPI document.",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "dry_run": false,
+      "requires_confirmation": false,
+      "auth": [],
+      "arguments": []
+    }
+  ]
+}

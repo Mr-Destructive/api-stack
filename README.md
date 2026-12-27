@@ -39,9 +39,23 @@ Each round ran `api-audit` against six live APIs (GitHub, Stripe, Cloudflare, Sp
 
 "Missed" depends on how deep each checker dug, so it is only roughly comparable between rounds. The skill changed between rounds based on these results. The holdout ran the round-5 skill, unchanged, on four APIs it had never seen.
 
+## Skill evals
+
+The other four skills are tested on fixed tasks, scored by deterministic checks and by a separate judge agent against an answer key or rubric written before the run. Tasks, keys and judge prompts are in `evals/skills/`.
+
+| Skill | Task | Round 1 | Round 2 |
+|---|---|---|---|
+| openapi-docs | [Seeded spec, 16 planted defects](evals/receipts/skills-round-2/docs-seeded) | 16/16 found, 0 wrong fixes, 1 false positive | 16/16 found, 0 wrong fixes, 1 false positive |
+| openapi-docs | [Petstore, 10 known defects](evals/receipts/skills-round-2/docs-petstore) | 9/10 found, 1 missed, 0 false positives | 9/10 found + 1 partly, 0 missed, 0 false positives |
+| api-design + agent-api | [Invoices brief](evals/receipts/skills-round-2/design-invoices) | checks 14/14, rubric 28 pass / 1 partial / 1 fail, agent items 13/14 | checks 14/14, rubric 29 / 1 / 0, agent items 14/14 |
+| api-design | [Telemetry brief (no QUERY expected)](evals/receipts/skills-round-2/design-telemetry) | checks 12/13, rubric 13 / 3 / 0 | checks 13/13, rubric 15 / 1 / 0 |
+| cli-design | [Petstore CLI](evals/receipts/skills-round-2/cli-petstore) | checks 10/10, rubric 8 / 2 / 0, 10 problems | checks 10/10, rubric 8 / 2 / 0, 7 problems |
+
+Round 1 results are in [skills-round-1](evals/receipts/skills-round-1). The skills were changed between rounds based on the judges' findings.
+
 ## Status
 
-Early. `api-audit` is tested as above. The other skills have had fewer runs.
+Early. Each skill has been through at least two verified eval rounds; see the tables above.
 
 ## License
 

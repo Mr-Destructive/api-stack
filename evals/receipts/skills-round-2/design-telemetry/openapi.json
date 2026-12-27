@@ -1,0 +1,1866 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Telemetry API",
+    "version": "1.0.0",
+    "description": "Collects readings from devices and serves them to dashboards and scripts.\n\n**Conventions.** snake_case fields; timestamps ISO 8601 UTC named `*_at`; every error is `application/problem+json` with `request_id`; every response carries `X-Request-Id` and an explicit `Cache-Control`; rate-limited routes send `RateLimit` and `RateLimit-Policy`, and 429/503 send `Retry-After`. Clients must ignore unknown fields.\n\n**Limits.** Default body cap 16 KiB; ingest 256 KiB and 500 readings. Rate limits per token: ingest 60 requests/min, reads 600 requests/min, 5 concurrent streams. Requests time out after 10 seconds (503).\n\n**QUERY.** No route uses QUERY: every read takes a few short, non-sensitive scalars, a fetch by id, or a subscription.\n\n**CORS.** Allowed origins: the configured dashboard origins only (no `*`, no reflection). Methods: GET, POST, PUT, PATCH, OPTIONS. Request headers: Authorization, Content-Type, If-Match, If-None-Match, Idempotency-Key, Last-Event-ID, X-Request-Id. Exposed headers: ETag, Link, Location, Retry-After, RateLimit, RateLimit-Policy, X-Request-Id, Idempotent-Replayed.\n\n**Versioning.** `/v1` prefix; additive changes stay in v1. Retired routes keep working with `Deprecation`, `Sunset` and `Link: rel=\"successor-version\"`."
+  },
+  "servers": [
+    {
+      "url": "https://api.telemetry.example.com"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "readings"
+    },
+    {
+      "name": "config"
+    },
+    {
+      "name": "meta"
+    }
+  ],
+  "paths": {
+    "/v1": {
+      "get": {
+        "operationId": "getRoot",
+        "summary": "List routes and doc links",
+        "tags": [
+          "meta"
+        ],
+        "security": [],
+        "description": "Lists every route group and doc link in v1. Nothing listed may 404.",
+        "responses": {
+          "200": {
+            "description": "Route index.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Root"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getLiveness",
+        "summary": "Liveness",
+        "tags": [
+          "meta"
+        ],
+        "security": [],
+        "description": "Cheap; checks nothing beyond the process.",
+        "responses": {
+          "200": {
+            "description": "Alive.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Readiness",
+        "tags": [
+          "meta"
+        ],
+        "security": [],
+        "description": "Checks the time-series store, config store and stream broker.",
+        "responses": {
+          "200": {
+            "description": "Ready.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency is down.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devices/{device_id}/readings": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DeviceId"
+        }
+      ],
+      "post": {
+        "operationId": "ingestReadings",
+        "summary": "Send a batch of readings",
+        "tags": [
+          "readings"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "readings:write"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "readings:write"
+        ],
+        "description": "Stores up to 500 readings for one device. Returns 200 with one result per item, in request order, even when some items are rejected; check `rejected`. Whole-request problems (bad JSON, over 500 items, body over 256 KiB) fail the request with no items stored. QUERY: no, this writes.\n\nRetry: safe. Each reading is deduplicated on (device, metric, recorded_at), and an Idempotency-Key replays the original response for 24 hours.",
+        "x-body-max-bytes": 262144,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingBatch"
+              },
+              "example": {
+                "readings": [
+                  {
+                    "metric": "temperature_c",
+                    "value": 21.4,
+                    "recorded_at": "2026-12-27T10:00:00Z"
+                  },
+                  {
+                    "metric": "humidity_pct",
+                    "value": 48.0,
+                    "recorded_at": "2026-12-27T10:00:00Z"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch processed; per-item results.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                },
+                "example": {
+                  "accepted": 1,
+                  "duplicate": 1,
+                  "rejected": 0,
+                  "results": [
+                    {
+                      "index": 0,
+                      "status": "accepted",
+                      "sequence": 1042
+                    },
+                    {
+                      "index": 1,
+                      "status": "duplicate",
+                      "sequence": 1038
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listReadings",
+        "summary": "List raw readings",
+        "tags": [
+          "readings"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "readings:read"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "readings:read"
+        ],
+        "description": "Raw readings for one device, paged with an opaque cursor. Use `from`/`to` for a time window (sorted by `recorded_at`), or `after_sequence` to fetch readings missed by the live stream (sorted by `sequence`). Window at most 7 days. QUERY: no, every input is a short scalar that fits a URL and isn't sensitive.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Metric"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Inclusive start, ISO 8601 UTC. Default: `to` minus 1 hour.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Exclusive end, ISO 8601 UTC. Default: now.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "after_sequence",
+            "in": "query",
+            "description": "Return readings with a greater sequence, sorted by sequence. Can't combine with `from`/`to`/`sort` (422).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Allowlisted.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recorded_at",
+                "-recorded_at"
+              ],
+              "default": "recorded_at"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque, from `page.next_cursor`. At most 512 characters; tampered cursors get 422.",
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of readings.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Link": {
+                "$ref": "#/components/headers/Link"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingList"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/304"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/devices/{device_id}/series": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DeviceId"
+        }
+      ],
+      "get": {
+        "operationId": "getSeries",
+        "summary": "Read an aggregated series for one metric",
+        "tags": [
+          "readings"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "readings:read"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "readings:read"
+        ],
+        "description": "Bucketed aggregates of one metric over [from, to) at a fixed resolution, for dashboards. `from` and `to` are aligned down to the resolution. At most 2000 buckets per request; a wider range gets 422 naming the allowed maximum. Late readings can change past buckets, so revalidate with If-None-Match.\n\nQUERY: no. Four short scalars (metric, from, to, resolution) fit a GET URL, aren't sensitive, and GET keeps the request bookmarkable and cacheable everywhere. Revisit if dashboards need many devices, many metrics, or expression filters in one request.",
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "required": true,
+            "description": "Metric name.",
+            "schema": {
+              "$ref": "#/components/schemas/MetricName"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive start, ISO 8601 UTC.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Exclusive end, ISO 8601 UTC. Must be after `from`.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Resolution"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The series.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/304"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/devices/{device_id}/readings/stream": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DeviceId"
+        }
+      ],
+      "get": {
+        "operationId": "streamReadings",
+        "summary": "Live stream of new readings",
+        "tags": [
+          "readings"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "readings:read"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "readings:read"
+        ],
+        "description": "Server-sent events. One `reading` event per accepted reading, in ingest order. The event `id` is the reading's `sequence`, which only increases per device. A comment line `: keepalive` is sent every 15 seconds. The server closes the stream after 1 hour; reconnect with `Last-Event-ID`.\n\nResume: events are kept for 1 hour. If `Last-Event-ID` is older than that, the first event is `resync` with `oldest_sequence`; fetch the gap with `GET .../readings?after_sequence=`.\n\nBrowsers: use fetch() with a streamed body so the Authorization header is sent; EventSource can't set headers, and tokens never go in the URL. At most 5 open streams per token (429 beyond that). QUERY: no, this is a subscription.",
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "description": "Only this metric. Default: all.",
+            "schema": {
+              "$ref": "#/components/schemas/MetricName"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "description": "Resume after this sequence.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event stream. `event: reading` data is a Reading. `event: resync` data is `{\"oldest_sequence\": n}`.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-events": {
+                  "reading": {
+                    "$ref": "#/components/schemas/Reading"
+                  },
+                  "resync": {
+                    "type": "object",
+                    "required": [
+                      "oldest_sequence"
+                    ],
+                    "properties": {
+                      "oldest_sequence": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "example": "id: 1042\nevent: reading\ndata: {\"device_id\":\"dev_7f3a\",\"metric\":\"temperature_c\",\"value\":21.4,\"recorded_at\":\"2026-12-27T10:00:00Z\",\"received_at\":\"2026-12-27T10:00:01Z\",\"sequence\":1042}\n\n"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/devices/{device_id}/config": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DeviceId"
+        }
+      ],
+      "get": {
+        "operationId": "getDeviceConfig",
+        "summary": "Read a device's config",
+        "tags": [
+          "config"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "config:read"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "config:read"
+        ],
+        "description": "Devices poll this with If-None-Match; an unchanged config costs a 304. QUERY: no, a fetch by id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The config.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConfig"
+                },
+                "example": {
+                  "device_id": "dev_7f3a",
+                  "settings": {
+                    "sample_interval_seconds": 10,
+                    "upload_interval_seconds": 60,
+                    "enabled_metrics": [
+                      "temperature_c",
+                      "humidity_pct"
+                    ]
+                  },
+                  "version": 7,
+                  "updated_at": "2026-12-20T09:12:00Z"
+                }
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/304"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceDeviceConfig",
+        "summary": "Replace a device's config",
+        "tags": [
+          "config"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "config:write"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "config:write"
+        ],
+        "description": "Replaces `settings`. Requires If-Match. Retry: safe with the same Idempotency-Key, which replays the success instead of a 412 for its own change. Body at most 16 KiB.",
+        "x-body-max-bytes": 16384,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigReplace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated config.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "428": {
+            "$ref": "#/components/responses/428"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateDeviceConfig",
+        "summary": "Partially update a device's config",
+        "tags": [
+          "config"
+        ],
+        "security": [
+          {
+            "bearer": [
+              "config:write"
+            ]
+          }
+        ],
+        "x-scopes": [
+          "config:write"
+        ],
+        "description": "JSON Merge Patch on `settings`; null removes a key. The merged result is validated against Settings (unknown keys 422). Requires If-Match. Retry: safe with the same Idempotency-Key. Body at most 16 KiB.",
+        "x-body-max-bytes": 16384,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              },
+              "example": {
+                "sample_interval_seconds": 30,
+                "labels": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated config.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "428": {
+            "$ref": "#/components/responses/428"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Opaque bearer tokens with the prefix `tlm_`. Device tokens are bound to one device and carry `readings:write` and `config:read` for that device only. Dashboard and script tokens carry `readings:read`; admin tokens add `config:write`. Scopes are listed per operation in `x-scopes`. A device id the token may not see returns 404, the same as a missing device."
+      }
+    },
+    "headers": {
+      "X-Request-Id": {
+        "description": "Request id, on every response and every log line. A client-supplied `X-Request-Id` matching `^[A-Za-z0-9-]{8,64}$` is echoed; otherwise one is generated.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Cache-Control": {
+        "description": "Set explicitly on every response. Reads: `private, no-cache` (revalidate with ETag). Writes, errors and streams: `no-store`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "RateLimit": {
+        "description": "IETF RateLimit field for the current window, e.g. `\"default\";r=42;t=17`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "RateLimit-Policy": {
+        "description": "IETF RateLimit-Policy field, e.g. `\"default\";q=600;w=60`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before retrying.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "ETag": {
+        "description": "Strong entity tag for the representation. Weak forms of the same tag are accepted in If-Match and If-None-Match.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Link": {
+        "description": "`rel=\"next\"` link to the next page, when there is one.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Allow": {
+        "description": "Methods the route supports.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Idempotent-Replayed": {
+        "description": "`true` when the response is a stored replay for a repeated Idempotency-Key.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true"
+          ]
+        }
+      }
+    },
+    "parameters": {
+      "DeviceId": {
+        "name": "device_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque device id.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "Metric": {
+        "name": "metric",
+        "in": "query",
+        "description": "Metric name, e.g. `temperature_c`.",
+        "schema": {
+          "$ref": "#/components/schemas/MetricName"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Unique key per logical request (UUID recommended, 1-255 printable ASCII). The outcome is stored per token and key for 24 hours and replayed on repeat. The same key with a different body returns 422; a repeat while the first is still running returns 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7E]+$"
+        }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "ETag of the config being replaced. Missing gives 428; stale gives 412.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "IfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "description": "ETag from an earlier read. A match returns 304.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "schemas": {
+      "MetricName": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+        "examples": [
+          "temperature_c"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Problem details (RFC 9457) with a request id and field-level errors. `type` URIs are stable and each resolves to a page explaining the problem.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "request_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "JSON Pointer or parameter name."
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "ReadingInput": {
+        "type": "object",
+        "required": [
+          "metric",
+          "value",
+          "recorded_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "value": {
+            "type": "number",
+            "description": "Measured value (IEEE 754 double). Must be finite."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the device took the reading, ISO 8601 UTC. At most 5 minutes in the future and at most 30 days in the past."
+          }
+        }
+      },
+      "Reading": {
+        "type": "object",
+        "required": [
+          "device_id",
+          "metric",
+          "value",
+          "recorded_at",
+          "received_at",
+          "sequence"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "value": {
+            "type": "number"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the service accepted it, ISO 8601 UTC."
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Per-device ingest sequence; only increases. Same value as the stream event id."
+          }
+        }
+      },
+      "ReadingBatch": {
+        "type": "object",
+        "required": [
+          "readings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "readings": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/ReadingInput"
+            }
+          }
+        }
+      },
+      "ReadingResult": {
+        "type": "object",
+        "required": [
+          "index",
+          "status"
+        ],
+        "description": "Outcome for the item at `index` in the request. A reading is identified by (device, metric, recorded_at); resending one returns `duplicate` and stores nothing.",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate",
+              "rejected"
+            ]
+          },
+          "sequence": {
+            "type": "integer",
+            "description": "Present for `accepted` and `duplicate`."
+          },
+          "error": {
+            "$ref": "#/components/schemas/Problem",
+            "description": "Present for `rejected`."
+          }
+        }
+      },
+      "BatchResult": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "duplicate",
+          "rejected",
+          "results"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer"
+          },
+          "duplicate": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingResult"
+            }
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": [
+          "limit",
+          "next_cursor"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque cursor for the next page; null on the last page."
+          }
+        }
+      },
+      "ReadingList": {
+        "type": "object",
+        "required": [
+          "data",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          }
+        }
+      },
+      "Bucket": {
+        "type": "object",
+        "required": [
+          "start_at",
+          "count"
+        ],
+        "description": "Aggregate over [start_at, start_at + resolution). Empty buckets are included with count 0 and null aggregates.",
+        "properties": {
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "last": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "Series": {
+        "type": "object",
+        "required": [
+          "device_id",
+          "metric",
+          "from",
+          "to",
+          "resolution",
+          "buckets"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "buckets": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            }
+          }
+        }
+      },
+      "Resolution": {
+        "type": "string",
+        "enum": [
+          "10s",
+          "1m",
+          "5m",
+          "1h",
+          "1d"
+        ]
+      },
+      "DeviceConfig": {
+        "type": "object",
+        "required": [
+          "device_id",
+          "settings",
+          "version",
+          "updated_at"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Increments on each change. The ETag encodes it."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "description": "Device settings. Known keys are typed; unknown keys are rejected (422). Serialized size at most 16 KiB.",
+        "additionalProperties": false,
+        "properties": {
+          "sample_interval_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "upload_interval_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 86400
+          },
+          "enabled_metrics": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/MetricName"
+            }
+          },
+          "thresholds": {
+            "type": "object",
+            "maxProperties": 64,
+            "propertyNames": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "min": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "max": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "labels": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        }
+      },
+      "SettingsPatch": {
+        "type": "object",
+        "description": "JSON Merge Patch (RFC 7396) against `settings`. A key set to null removes it, so the device falls back to its default. Absent keys are unchanged. Nested objects merge.",
+        "additionalProperties": true
+      },
+      "ConfigReplace": {
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ]
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "unavailable"
+              ]
+            }
+          }
+        }
+      },
+      "Root": {
+        "type": "object",
+        "required": [
+          "links"
+        ],
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rel",
+                "href"
+              ],
+              "properties": {
+                "rel": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "304": {
+        "description": "Not modified; the ETag matched.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          },
+          "ETag": {
+            "$ref": "#/components/headers/ETag"
+          }
+        }
+      },
+      "400": {
+        "description": "Malformed request (bad JSON, missing Content-Type, bad header).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "401": {
+        "description": "Missing or invalid token.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "403": {
+        "description": "Token lacks the scope this operation requires.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Not found, or not visible to this token.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "A request with this Idempotency-Key is still in progress.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "412": {
+        "description": "If-Match did not match the current version. Read again, then retry.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "413": {
+        "description": "Request body over the cap for this route.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "415": {
+        "description": "Unsupported Content-Type.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "422": {
+        "description": "Well-formed but invalid: field errors, range too wide, bad cursor, unknown keys, or Idempotency-Key reused with a different body.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "428": {
+        "description": "If-Match is required on this route.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "429": {
+        "description": "Rate limit exceeded.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "Overloaded or a dependency is down. Safe to retry after the wait.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/Cache-Control"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}

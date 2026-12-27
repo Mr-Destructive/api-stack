@@ -39,7 +39,7 @@ Weak description, which agents misuse: "Updates order."
 
 - Describe every parameter: unit, format, default, maximum. The description and the schema must agree: if the text says comma-separated, set `style: form` and `explode: false`. If it says up to 100, set `maximum: 100`.
 - Fixed sets are enums, not prose.
-- Request bodies set `additionalProperties: false`. A typo should fail, not get ignored.
+- Request bodies set `additionalProperties: false`. A typo should fail, not get ignored. Response schemas stay open, so adding a field later isn't a breaking change.
 - Mark required fields. Say what a missing value means if it matters.
 - Nullable and absent are different. Decide, document, and keep it consistent.
 - Timestamps use `format: date-time` (UTC). Calendar dates use `format: date`. Name them `*_at` and `*_on`.

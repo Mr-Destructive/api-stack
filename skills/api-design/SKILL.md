@@ -53,7 +53,8 @@ If none fits, say so and explain the trade-off. Don't force a style to match hab
 7. Build clients on one typed package. For command-line tools, see `cli-design`.
 8. Security review by someone who didn't write the code. One regression test per finding.
 9. Deploy, then test the deployed service through every layer.
-10. Check agent readiness (the `agent-api` skill) when agents are among the clients. Don't add agent conventions to an API agents won't call.
+10. Before you finish, check every promise in the design note against the contract, one by one, and fix whichever is wrong.
+11. Check agent readiness (the `agent-api` skill) when agents are among the clients. Don't add agent conventions to an API agents won't call.
 
 ## 3. QUERY
 

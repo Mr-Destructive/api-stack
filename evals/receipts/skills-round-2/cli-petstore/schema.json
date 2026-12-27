@@ -1,0 +1,949 @@
+{
+  "schema_version": "1.0.0",
+  "tool": "pets",
+  "api": {
+    "title": "Swagger Petstore - OpenAPI 3.0",
+    "version": "1.0.27",
+    "openapi": "https://petstore3.swagger.io/api/v3/openapi.json",
+    "default_base_url": "https://petstore3.swagger.io/api/v3"
+  },
+  "global_flags": [
+    {
+      "name": "--json",
+      "type": "boolean",
+      "description": "Print JSON on stdout and nothing else."
+    },
+    {
+      "name": "--base-url",
+      "type": "string",
+      "env": "PETS_BASE_URL",
+      "default": "https://petstore3.swagger.io/api/v3"
+    },
+    {
+      "name": "--timeout",
+      "type": "duration",
+      "env": "PETS_TIMEOUT",
+      "default": "30s"
+    },
+    {
+      "name": "--profile",
+      "type": "string",
+      "env": "PETS_PROFILE",
+      "default": "default"
+    },
+    {
+      "name": "--help",
+      "type": "boolean"
+    },
+    {
+      "name": "--version",
+      "type": "boolean"
+    }
+  ],
+  "exit_codes": {
+    "0": "Success",
+    "1": "Error the caller can't fix by changing input (401, 403, 405, 500, other 5xx, unknown)",
+    "2": "Usage error, caught locally before any request",
+    "3": "Not found (404)",
+    "4": "Rejected by the API (400, 409, 412, 422) or unavailable (429, 503); only 429 and 503 may succeed after a wait",
+    "5": "Network failure or timeout",
+    "6": "Confirmation required: destructive command, no terminal, no --yes",
+    "130": "Interrupted"
+  },
+  "error_shape": {
+    "description": "Used with --json only when the API returns no JSON error body; otherwise the API's body is printed unchanged.",
+    "type": "object",
+    "properties": {
+      "error": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_request_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "empty_success": "Commands whose success has no body print nothing on stdout and exit 0.",
+  "commands": [
+    {
+      "name": "pet add",
+      "description": "Add a new pet to the store",
+      "when_to_use": "Add a new pet to the store.",
+      "operation_id": "addPet",
+      "http": {
+        "method": "POST",
+        "path": "/pet"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "auto_retry": false,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+          }
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "Invalid input",
+        "422": "Validation exception"
+      },
+      "notes": "POST; never retried automatically. The API accepts no Idempotency-Key, so a timed-out call may have created the pet: check with `pets pet find-by-status` before re-running."
+    },
+    {
+      "name": "pet update",
+      "description": "Update an existing pet",
+      "when_to_use": "Update an existing pet by Id.",
+      "operation_id": "updatePet",
+      "http": {
+        "method": "PUT",
+        "path": "/pet"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+          }
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "Invalid ID supplied",
+        "404": "Pet not found",
+        "422": "Validation exception"
+      },
+      "notes": "Replaces the pet whose id is in the body. The body must include id."
+    },
+    {
+      "name": "pet find-by-status",
+      "description": "Finds Pets by status",
+      "when_to_use": "Multiple status values can be provided with comma separated strings.",
+      "operation_id": "findPetsByStatus",
+      "http": {
+        "method": "GET",
+        "path": "/pet/findByStatus"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "--status",
+          "kind": "flag",
+          "type": "string",
+          "enum": [
+            "available",
+            "pending",
+            "sold"
+          ],
+          "default": "available",
+          "required": true,
+          "description": "Status to filter by. Sent as ?status=<value>.",
+          "notes": "The spec declares a single string; its prose says comma-separated values work. The CLI follows the schema and takes one value."
+        }
+      ],
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+        }
+      },
+      "documented_errors": {
+        "400": "Invalid status value"
+      },
+      "notes": "The API has no pagination; the whole result comes back in one response, so there is no --limit, --cursor or --all."
+    },
+    {
+      "name": "pet find-by-tags",
+      "description": "Finds Pets by tags",
+      "when_to_use": "Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3 for testing.",
+      "operation_id": "findPetsByTags",
+      "http": {
+        "method": "GET",
+        "path": "/pet/findByTags"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "--tags",
+          "kind": "flag",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "repeatable": true,
+          "required": true,
+          "description": "Tag to filter by. Repeat the flag for more tags; sent as ?tags=a&tags=b (style form, explode true)."
+        }
+      ],
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+        }
+      },
+      "documented_errors": {
+        "400": "Invalid tag value"
+      },
+      "notes": "No pagination in the API."
+    },
+    {
+      "name": "pet get",
+      "description": "Find pet by ID",
+      "when_to_use": "Returns a single pet.",
+      "operation_id": "getPetById",
+      "http": {
+        "method": "GET",
+        "path": "/pet/{petId}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "api_key",
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the pet (petId)."
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+      },
+      "documented_errors": {
+        "400": "Invalid ID supplied",
+        "404": "Pet not found"
+      }
+    },
+    {
+      "name": "pet update-fields",
+      "description": "Updates a pet in the store with form data",
+      "when_to_use": "Updates a pet resource based on the form data.",
+      "operation_id": "updatePetWithForm",
+      "http": {
+        "method": "POST",
+        "path": "/pet/{petId}"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "auto_retry": false,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the pet (petId)."
+        },
+        {
+          "name": "--name",
+          "kind": "flag",
+          "type": "string",
+          "required": false,
+          "description": "New name. Sent as query parameter name."
+        },
+        {
+          "name": "--status",
+          "kind": "flag",
+          "type": "string",
+          "enum": [
+            "available",
+            "pending",
+            "sold"
+          ],
+          "required": false,
+          "description": "New status. Sent as query parameter status. The spec leaves this unconstrained; the CLI validates against Pet.status."
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Pet"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "Invalid input"
+      },
+      "notes": "POST that sets fields: repeating it leaves the same state, but as a POST it is not retried automatically. At least one of --name or --status is required."
+    },
+    {
+      "name": "pet delete",
+      "description": "Deletes a pet",
+      "when_to_use": "Delete a pet.",
+      "operation_id": "deletePet",
+      "http": {
+        "method": "DELETE",
+        "path": "/pet/{petId}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the pet to delete (petId)."
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Skip the confirmation prompt. Required when stdin is not a terminal."
+        }
+      ],
+      "output": null,
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "requires_confirmation": true,
+      "documented_errors": {
+        "400": "Invalid pet value"
+      },
+      "notes": "Success prints nothing on stdout. The spec's optional api_key header is the credential, taken from config, never a flag."
+    },
+    {
+      "name": "pet upload-image",
+      "description": "Uploads an image",
+      "when_to_use": "Upload image of the pet.",
+      "operation_id": "uploadFile",
+      "http": {
+        "method": "POST",
+        "path": "/pet/{petId}/uploadImage"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "auto_retry": false,
+      "auth": [
+        "petstore_auth"
+      ],
+      "arguments": [
+        {
+          "name": "pet-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the pet (petId)."
+        },
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "Image file sent as application/octet-stream; '-' reads stdin."
+        },
+        {
+          "name": "--additional-metadata",
+          "kind": "flag",
+          "type": "string",
+          "required": false,
+          "description": "Sent as query parameter additionalMetadata."
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/ApiResponse"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "No file uploaded",
+        "404": "Pet not found"
+      },
+      "notes": "POST; not retried automatically."
+    },
+    {
+      "name": "store inventory",
+      "description": "Returns pet inventories by status",
+      "when_to_use": "Returns a map of status codes to quantities.",
+      "operation_id": "getInventory",
+      "http": {
+        "method": "GET",
+        "path": "/store/inventory"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": [
+        "api_key"
+      ],
+      "arguments": [],
+      "output": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer"
+        }
+      },
+      "documented_errors": {},
+      "notes": "Map of pet status to count."
+    },
+    {
+      "name": "store order place",
+      "description": "Place an order for a pet",
+      "when_to_use": "Place a new order in the store.",
+      "operation_id": "placeOrder",
+      "http": {
+        "method": "POST",
+        "path": "/store/order"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "auto_retry": false,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Order"
+          }
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Order"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "Invalid input",
+        "422": "Validation exception"
+      },
+      "notes": "POST; never retried automatically and the API takes no Idempotency-Key. After a timeout, check with `pets store order get` before re-running."
+    },
+    {
+      "name": "store order get",
+      "description": "Find purchase order by ID",
+      "when_to_use": "For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.",
+      "operation_id": "getOrderById",
+      "http": {
+        "method": "GET",
+        "path": "/store/order/{orderId}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "order-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the order (orderId)."
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/Order"
+      },
+      "documented_errors": {
+        "400": "Invalid ID supplied",
+        "404": "Order not found"
+      }
+    },
+    {
+      "name": "store order delete",
+      "description": "Delete purchase order by identifier",
+      "when_to_use": "For valid response try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors.",
+      "operation_id": "deleteOrder",
+      "http": {
+        "method": "DELETE",
+        "path": "/store/order/{orderId}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "order-id",
+          "kind": "positional",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "description": "ID of the order (orderId)."
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Skip the confirmation prompt. Required when stdin is not a terminal."
+        }
+      ],
+      "output": null,
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "requires_confirmation": true,
+      "documented_errors": {
+        "400": "Invalid ID supplied",
+        "404": "Order not found"
+      },
+      "notes": "Success prints nothing on stdout."
+    },
+    {
+      "name": "user create",
+      "description": "Create user",
+      "when_to_use": "This can only be done by the logged in user.",
+      "operation_id": "createUser",
+      "http": {
+        "method": "POST",
+        "path": "/user"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "auto_retry": false,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+          }
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {},
+      "notes": "The body may carry a password: keep it in the file, never on the command line."
+    },
+    {
+      "name": "user create-with-list",
+      "description": "Creates list of users with given input array",
+      "when_to_use": "Creates list of users with given input array.",
+      "operation_id": "createUsersWithListInput",
+      "http": {
+        "method": "POST",
+        "path": "/user/createWithList"
+      },
+      "effect": "write",
+      "idempotent": false,
+      "auto_retry": false,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "type": "array",
+            "items": {
+              "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+            }
+          }
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {},
+      "notes": "POST; not retried. The spec says the response is a single User, not the list."
+    },
+    {
+      "name": "user login",
+      "description": "Logs user into the system",
+      "when_to_use": "Log into the system.",
+      "operation_id": "loginUser",
+      "http": {
+        "method": "GET",
+        "path": "/user/login"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "--username",
+          "kind": "flag",
+          "type": "string",
+          "required": true,
+          "description": "User name."
+        },
+        {
+          "name": "--password-stdin",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Read the password from stdin. Otherwise read PETS_PASSWORD, or prompt at a terminal. There is no --password flag."
+        }
+      ],
+      "output": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string"
+          },
+          "rate_limit": {
+            "type": "integer"
+          },
+          "expires_after": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "Invalid username/password supplied"
+      },
+      "notes": "GET that starts a session. The API takes the password as a query parameter, so it lands in server and proxy logs; the CLI cannot avoid that. Output wraps the string body and the X-Rate-Limit and X-Expires-After headers."
+    },
+    {
+      "name": "user logout",
+      "description": "Logs out current logged in user session",
+      "when_to_use": "Log user out of the system.",
+      "operation_id": "logoutUser",
+      "http": {
+        "method": "GET",
+        "path": "/user/logout"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [],
+      "output": null,
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {},
+      "notes": "Ends the session. Success prints nothing on stdout."
+    },
+    {
+      "name": "user get",
+      "description": "Get user by user name",
+      "when_to_use": "Get user detail based on username.",
+      "operation_id": "getUserByName",
+      "http": {
+        "method": "GET",
+        "path": "/user/{username}"
+      },
+      "effect": "read",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name."
+        }
+      ],
+      "output": {
+        "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+      },
+      "documented_errors": {
+        "400": "Invalid username supplied",
+        "404": "User not found"
+      }
+    },
+    {
+      "name": "user update",
+      "description": "Update user resource",
+      "when_to_use": "This can only be done by the logged in user.",
+      "operation_id": "updateUser",
+      "http": {
+        "method": "PUT",
+        "path": "/user/{username}"
+      },
+      "effect": "write",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name."
+        },
+        {
+          "name": "--file",
+          "kind": "flag",
+          "type": "path",
+          "required": true,
+          "description": "JSON request body; '-' reads stdin.",
+          "body_schema": {
+            "$ref": "https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/User"
+          }
+        }
+      ],
+      "output": null,
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "documented_errors": {
+        "400": "bad request",
+        "404": "user not found"
+      },
+      "notes": "Replaces the user. Success has no body and prints nothing on stdout."
+    },
+    {
+      "name": "user delete",
+      "description": "Delete user resource",
+      "when_to_use": "This can only be done by the logged in user.",
+      "operation_id": "deleteUser",
+      "http": {
+        "method": "DELETE",
+        "path": "/user/{username}"
+      },
+      "effect": "destructive",
+      "idempotent": true,
+      "auto_retry": true,
+      "auth": "none",
+      "arguments": [
+        {
+          "name": "username",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "description": "User name."
+        },
+        {
+          "name": "--yes",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Skip the confirmation prompt. Required when stdin is not a terminal."
+        }
+      ],
+      "output": null,
+      "dry_run": false,
+      "preview_note": "The API has no preview or dry-run for any write, so this command has no --dry-run.",
+      "requires_confirmation": true,
+      "documented_errors": {
+        "400": "Invalid username supplied",
+        "404": "User not found"
+      },
+      "notes": "Success prints nothing on stdout."
+    },
+    {
+      "name": "auth login",
+      "description": "Store an API key for later commands",
+      "operation_id": null,
+      "http": null,
+      "effect": "write",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [
+        {
+          "name": "--with-key-stdin",
+          "kind": "flag",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Read the key from stdin. Otherwise prompt at a terminal (no echo). There is no flag that takes the key."
+        }
+      ],
+      "output": null,
+      "notes": "Writes the key to the credentials file (mode 0600, atomic rename). OAuth login is not offered: the API only declares the implicit flow, which a CLI cannot complete. Use PETS_ACCESS_TOKEN for a token obtained elsewhere."
+    },
+    {
+      "name": "auth logout",
+      "description": "Remove the stored API key",
+      "operation_id": null,
+      "http": null,
+      "effect": "write",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [],
+      "output": null,
+      "notes": "Deletes the local credentials file. Does not call the API."
+    },
+    {
+      "name": "auth whoami",
+      "description": "Show which credential and base URL are in use",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [],
+      "output": {
+        "type": "object",
+        "properties": {
+          "credential_source": {
+            "type": "string",
+            "enum": [
+              "env:PETS_ACCESS_TOKEN",
+              "env:PETS_API_KEY",
+              "file",
+              "none"
+            ]
+          },
+          "credential_kind": {
+            "type": "string",
+            "enum": [
+              "api_key",
+              "oauth_token",
+              "none"
+            ]
+          },
+          "base_url": {
+            "type": "string"
+          }
+        }
+      },
+      "notes": "The API has no identity endpoint, so this reports local state only and never prints the secret."
+    },
+    {
+      "name": "config get",
+      "description": "Print one setting or all settings",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "base_url",
+            "timeout"
+          ],
+          "description": "Setting name."
+        }
+      ],
+      "output": {
+        "type": "object"
+      },
+      "notes": "Shows the resolved value and where it came from (flag, env, file, default)."
+    },
+    {
+      "name": "config set",
+      "description": "Set a setting in the config file",
+      "operation_id": null,
+      "http": null,
+      "effect": "write",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "base_url",
+            "timeout"
+          ]
+        },
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "output": null,
+      "notes": "Secrets cannot be set here."
+    },
+    {
+      "name": "schema",
+      "description": "Describe every command as JSON",
+      "operation_id": null,
+      "http": null,
+      "effect": "read",
+      "idempotent": true,
+      "scope": "local",
+      "arguments": [],
+      "output": {
+        "description": "This document."
+      },
+      "notes": "Generated from the OpenAPI document at build time."
+    }
+  ]
+}

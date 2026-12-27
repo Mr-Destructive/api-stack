@@ -12,10 +12,12 @@ Priorities: **output is data, errors are data, and the tool describes itself.**
 ## Commands
 
 - **Resource first:** `tool orders list`, `tool orders get ord_123`, `tool runs cancel run_9`.
+- **Command names come from the API's operations** in one consistent way, such as from each `operationId`.
 - **Group names match the API's resource names.** `tool orders` maps to `/v1/orders`. Use the same name everywhere.
 - **One command per operation** in the contract. Generate the list from the contract where you can, so a missing command fails the build.
 - **Simple values as flags. Structured input from a file or stdin.** `--file -` reads JSON from stdin. Don't make people type nested JSON into flags.
 - **Same name for the same field everywhere.** If the API says `customer_id`, the flag is `--customer-id`.
+- **Validate no more strictly than the spec.** Don't require what it marks optional, or restrict what it leaves open.
 - **Send parameters the way the spec declares them.** Follow `style` and `explode`: a repeated flag becomes repeated query parameters if that's what the spec says, not a comma-joined value.
 - **Pagination:** `--limit` for one page, `--cursor` to continue, and `--all` to walk every page.
 - **Help:** `--help` with two real examples per command. Shell completions. `--version`. Respect `NO_COLOR`.
@@ -77,6 +79,7 @@ Keep them distinct, document them, and map each HTTP status to one code.
 
 ## Errors
 
+- Parse error bodies defensively: a body labelled JSON may be plain text.
 - With `--json`, print the API's error body to stdout, unchanged, and exit with the matching code. If the API has no error body, use one fixed shape, documented once.
 - A success with no body prints one documented thing (nothing, or a fixed object). Pick one rule for every such command.
 - Without `--json`, print one sentence on stderr that says what to do next: "Order ord_123 not found. Check the id with `tool orders list`."
