@@ -35,8 +35,9 @@ Each round ran `api-audit` against six live APIs (GitHub, Stripe, Cloudflare, Sp
 | [3](evals/receipts/round-3) | 212 | 174 | 30 | 0 | 8 | 22 |
 | [4](evals/receipts/round-4) | 317 | 269 | 36 | 1 | 11 | 18 |
 | [5](evals/receipts/round-5) | 359 | 296 | 48 | 0 | 15 | 26 |
+| [Holdout](evals/receipts/holdout-1): GitLab, Wikimedia, PokéAPI, DigitalOcean, never used for tuning | 252 | 217 | 28 | 0 | 7 | 15 |
 
-"Missed" depends on how deep each checker dug, so it is only roughly comparable between rounds. The skill changed between rounds based on these results.
+"Missed" depends on how deep each checker dug, so it is only roughly comparable between rounds. The skill changed between rounds based on these results. The holdout ran the round-5 skill, unchanged, on four APIs it had never seen.
 
 ## Status
 
