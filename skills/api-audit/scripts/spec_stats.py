@@ -8,6 +8,7 @@ Reads JSON with the standard library. YAML needs PyYAML installed.
 Prints counts only; it never contacts the API.
 """
 import json
+import re
 import sys
 from collections import Counter
 
@@ -31,6 +32,9 @@ def load(path):
         return yaml.safe_load(raw)
 
 
+EXTERNAL = {"__external_ref__": True}
+
+
 def make_resolver(doc):
     def resolve(node, depth=0):
         while isinstance(node, dict) and "$ref" in node and depth < 20:
@@ -40,6 +44,9 @@ def make_resolver(doc):
             target = doc
             for part in ref[2:].split("/"):
                 part = part.replace("~1", "/").replace("~0", "~")
+                if isinstance(target, dict) and isinstance(target.get("$ref"), str) \
+                        and not target["$ref"].startswith("#"):
+                    return EXTERNAL  # the path continues inside another file
                 if not isinstance(target, dict) or part not in target:
                     return {}
                 target = target[part]
@@ -60,6 +67,32 @@ def operations(doc):
                 yield path, method.lower(), op, item
 
 
+OFFSET_PARAMS = {"page", "per_page", "page_size", "pagesize", "offset", "skip"}
+CURSOR_PARAMS = {"cursor", "after", "before", "starting_after", "ending_before", "page_token",
+                 "pagetoken", "next_token", "continuation", "since"}
+MONEY_NAME = re.compile(r"(amount|price|cost|fee|balance|spend|charge|usd|eur)", re.I)
+NOT_MONEY = re.compile(r"(percent|rate|ratio|quantity|count|time|score)", re.I)
+MONEY_DESC = re.compile(r"\b(USD|EUR|currency|cents|dollars)\b")
+
+
+def is_nested(sch, items):
+    """True for inputs that don't fit cleanly in a URL: arrays of objects,
+    maps keyed by input, or objects that contain objects or arrays of objects."""
+    if not isinstance(sch, dict):
+        return False
+    if sch.get("type") == "array":
+        return isinstance(items, dict) and items.get("type") == "object"
+    if sch.get("type") == "object" or "properties" in sch:
+        if isinstance(sch.get("additionalProperties"), dict) or sch.get("additionalProperties") is True:
+            return True
+        for v in (sch.get("properties") or {}).values():
+            if isinstance(v, dict) and (v.get("type") == "object" or (
+                    v.get("type") == "array" and isinstance(v.get("items"), dict)
+                    and v["items"].get("type") == "object")):
+                return True
+    return False
+
+
 def has_example(media):
     return any(k in media for k in ("example", "examples")) or (
         isinstance(media.get("schema"), dict) and "example" in media["schema"])
@@ -78,7 +111,9 @@ def main():
     op_ids = Counter()
     op_tags = Counter()
     error_media = Counter()
+    nested_examples = []
     headers_seen = Counter()
+    all_headers = Counter()
 
     for path, method, op, item in operations(doc):
         s["operations"] += 1
@@ -98,11 +133,41 @@ def main():
         if "security" in op:
             s["operation_level_security"] += 1
 
-        params = list(item.get("parameters") or []) + list(op.get("parameters") or [])
-        for p in params:
+        # Operation-level parameters override path-level ones with the same name and location.
+        merged = {}
+        for p in list(item.get("parameters") or []) + list(op.get("parameters") or []):
             p = resolve(p)
-            if isinstance(p, dict) and p.get("in") == "header":
+            if isinstance(p, dict):
+                merged[(str(p.get("name", "")).lower(), p.get("in"))] = p
+        query_names = {name for (name, where) in merged if where == "query"}
+        if method == "get":
+            paged_offset = bool(query_names & OFFSET_PARAMS)
+            paged_cursor = bool(query_names & CURSOR_PARAMS)
+            s["paging_offset"] += paged_offset and not paged_cursor
+            s["paging_cursor"] += paged_cursor and not paged_offset
+            s["paging_both"] += paged_offset and paged_cursor
+            for (name, where), p in merged.items():
+                sch = resolve(p.get("schema") or {})
+                items = resolve(sch.get("items") or {}) if isinstance(sch, dict) else {}
+                nested = is_nested(sch, items)
+                if where == "query" and nested:
+                    s["get_ops_with_nested_query_params"] += 1
+                    if len(nested_examples) < 8:
+                        nested_examples.append(f"GET {path} ({name})")
+                    break
+        codes = {str(c) for c in (op.get("responses") or {})}
+        if method == "post" and "201" in codes:
+            created = resolve((op.get("responses") or {}).get("201") or {})
+            s["creates_201"] += 1
+            if not any(h.lower() == "location" for h in (created.get("headers") or {})):
+                s["creates_201_without_location"] += 1
+        secured = op.get("security") if "security" in op else doc.get("security")
+        if secured and any(req for req in secured) and not codes & {"401", "403", "4XX", "4xx"}:
+            s["secured_ops_without_401_or_403"] += 1
+        for p in merged.values():
+            if p.get("in") == "header":
                 name = str(p.get("name", "")).lower()
+                all_headers["request:" + name] += 1
                 if name in WATCH_HEADERS:
                     headers_seen["request:" + name] += 1
 
@@ -147,23 +212,50 @@ def main():
                 for mt in content:
                     error_media[mt] += 1
             for h in (resp.get("headers") or {}):
+                all_headers["response:" + h.lower()] += 1
                 if h.lower() in WATCH_HEADERS:
                     headers_seen["response:" + h.lower()] += 1
 
     # Every local $ref must resolve.
     unresolved = []
+    via_external = []
 
     def walk(node):
         if isinstance(node, dict):
             ref = node.get("$ref")
-            if isinstance(ref, str) and ref.startswith("#/") and resolve({"$ref": ref}) == {}:
-                unresolved.append(ref)
+            if isinstance(ref, str) and ref.startswith("#/"):
+                target = resolve({"$ref": ref})
+                if target is EXTERNAL:
+                    via_external.append(ref)
+                elif target == {}:
+                    unresolved.append(ref)
             for v in node.values():
                 walk(v)
         elif isinstance(node, list):
             for v in node:
                 walk(v)
     walk(doc)
+
+    formats = Counter()
+    money = []
+
+    def walk_schemas(node):
+        if isinstance(node, dict):
+            fmt = node.get("format")
+            if isinstance(fmt, str) and fmt in ("date-time", "date", "unix-time", "int64", "double", "float", "decimal"):
+                formats[fmt] += 1
+            for name, prop in (node.get("properties") or {}).items() if isinstance(node.get("properties"), dict) else []:
+                prop = resolve(prop) if isinstance(prop, dict) else prop
+                if isinstance(prop, dict) and prop.get("type") == "number" and (
+                        (MONEY_NAME.search(str(name)) and not NOT_MONEY.search(str(name)))
+                        or MONEY_DESC.search(str(prop.get("description", "")))):
+                    money.append(name)
+            for v in node.values():
+                walk_schemas(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk_schemas(v)
+    walk_schemas(doc)
 
     tags = doc.get("tags") or []
     schemes = (doc.get("components") or {}).get("securitySchemes") or {}
@@ -177,12 +269,20 @@ def main():
             "deprecated", "operation_level_security", "request_bodies", "empty_request_bodies",
             "request_bodies_on_get_head_delete", "request_bodies_with_example",
             "request_bodies_strict", "success_responses", "success_responses_with_example",
-            "error_responses", "error_responses_specific", "error_responses_default_only")},
+            "error_responses", "error_responses_specific", "error_responses_default_only",
+            "secured_ops_without_401_or_403", "paging_offset", "paging_cursor", "paging_both",
+            "get_ops_with_nested_query_params", "creates_201", "creates_201_without_location")},
         "duplicate_operationIds": sorted(k for k, v in op_ids.items() if v > 1)[:20],
         "unresolved_refs": len(unresolved),
+        "refs_through_external_files": len(via_external),
         "unresolved_ref_examples": sorted(set(unresolved))[:5],
         "error_response_media_types": dict(error_media.most_common(10)),
-        "headers_documented": dict(sorted(headers_seen.items())),
+        "nested_get_examples": nested_examples,
+        "schema_formats": dict(formats.most_common()),
+        "money_like_number_fields": len(money),
+        "money_like_examples": sorted(set(money))[:8],
+        "watched_headers_documented": dict(sorted(headers_seen.items())),
+        "all_headers_documented": dict(all_headers.most_common(15)),
         "tags_defined": len(tags),
         "tags_used_by_operations": len(op_tags),
         "tags_used_but_not_defined": len(set(op_tags) - {str((t or {}).get("name")) for t in tags}),

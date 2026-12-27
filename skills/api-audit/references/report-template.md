@@ -12,7 +12,7 @@
 
 Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
 
-| Area | Result | Severity if gap or missing | Evidence |
+| Area | Result | Severity if gap or missing (`-` otherwise) | Evidence |
 |---|---|---|---|
 | Contract and docs | | | |
 | Versioning and naming | | | |
