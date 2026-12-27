@@ -66,6 +66,12 @@ Practices the standard doesn't require. Not counted in the scorecard.
 | # | Checklist item | yes / no / n/a / not checked | Note |
 |---|---|---|---|
 
+## Insights
+
+- **Strengths:** <what the API does well that others could copy, with evidence>
+- **Patterns:** <root causes behind several findings>
+- **Surprises:** <behaviour a client wouldn't expect>
+
 ## Not checked
 
 - <what, and why>

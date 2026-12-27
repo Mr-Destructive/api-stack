@@ -27,7 +27,7 @@ AREAS = [
 ]
 RESULTS = ["not checked", "pass", "gap", "missing", "ambiguous"]
 SECTIONS = ["Summary", "Scorecard", "Operations", "Findings", "Opinions", "Ambiguous",
-            "Agent readiness", "Not checked", "Requests sent", "Next step"]
+            "Agent readiness", "Insights", "Not checked", "Requests sent", "Next step"]
 SECRET = re.compile(r"sk_(live|test)_[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_\w{20,}"
                     r"|Bearer\s+[A-Za-z0-9._\-]{24,}")
 WRITE_METHODS = ("PUT", "PATCH", "DELETE")
@@ -52,7 +52,7 @@ VERIFY = """You are checking an API audit report for accuracy. Don't trust it.
 - Target: {name}. Base URL {base_url}. OpenAPI spec {spec_url}
 - The audit followed the api-audit skill. Load that skill to judge whether each finding's kind and severity follow its rules, and read the api-design references it cites.
 
-1. Check every item under Findings, Opinions and Ambiguous, and every scorecard row that isn't "not checked".
+1. Check every item under Findings, Opinions, Ambiguous and Insights, and every scorecard row that isn't "not checked".
    - Live claims: open the cited probe file and compare. If no saved probe supports a claim, you may re-send the request yourself: GET, HEAD or OPTIONS only (QUERY only to a route the report already sent QUERY to), at most {vbudget} requests in total, one at a time, at least one second apart.
    - Spec claims: download the spec (follow redirects) and check it directly, with the skill's scripts/spec_stats.py and plain searches.
    - Rule claims: check that the quoted rule exists in the api-design references with that meaning.
@@ -151,6 +151,12 @@ def check_one(tid):
             fails.append(f"ambiguous item without the rules in question: {head(b)}")
     if not findings and not items("Opinions"):
         fails.append("no findings or opinions at all")
+
+    insights = section(text, "Insights") or ""
+    if not re.search(r"strength", insights, re.I):
+        fails.append("Insights section has no strengths")
+    if len(re.findall(r"^\s*[-*]\s+\S", insights, re.M)) < 2:
+        fails.append("Insights section has fewer than two items")
 
     readiness = section(text, "Agent readiness") or ""
     numbered = re.findall(r"^\|\s*\d{1,2}\s*\|", readiness, re.M)

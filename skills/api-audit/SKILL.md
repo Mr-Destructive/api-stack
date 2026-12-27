@@ -5,13 +5,14 @@ description: Audit an existing REST API against its spec and the api-design stan
 
 # API audit
 
-Answer three questions, with evidence:
+Answer four questions, with evidence:
 
 1. **What is the API?** Every operation, whether it reads or writes, and what the contract says.
 2. **Does it do what the contract and standard say?** Check by calling it, not only by reading.
 3. **Where does it fall short?** Score each area as `pass`, `gap`, `missing`, `ambiguous` or `not checked`.
+4. **What does it teach?** Strengths worth copying, patterns behind the findings, and surprises.
 
-The standard is the `api-design` skill's references, plus the `openapi-docs` rules for the Contract and docs row. Read the section you score before you score it. Agent readiness uses `agent-api`. Edge cases and judgment calls are in `references/rules.md`: read it before you probe and before you score.
+The standard is the `api-design` skill's references, plus the `openapi-docs` rules for the Contract and docs row. Read the section you score before you score it. Agent readiness uses `agent-api`. Edge cases and judgment calls are in `references/rules.md`. How to go deep is in `references/explore.md`. Read both before you probe.
 
 ## Ground rules
 
@@ -33,7 +34,9 @@ The standard is the `api-design` skill's references, plus the `openapi-docs` rul
 
 Make a table: `method | path | auth | read or write | in contract | evidence`. Routes missing from the contract, and contract routes that 404, are findings. If sources disagree, the disagreement is the finding.
 
-## 2. Probe
+## 2. Probe and go deep
+
+Spend about half the budget on the checks below, and half on three to five areas you choose for depth, following `references/explore.md`. Depth is where the important findings come from: places where the docs, the spec and the server disagree.
 
 For each operation in scope:
 
@@ -47,7 +50,7 @@ For each operation in scope:
 - **CORS:** an `OPTIONS` preflight. If CORS isn't configured, use a made-up origin and record the result.
 - **Discovery:** the root index, docs links and legacy paths. Record 404s too.
 
-Edge blocks, auth-first APIs, session GETs and URL-fetching POSTs are in `references/rules.md`. A missing feature is a result: record it.
+Edge blocks, auth-first APIs, session GETs and URL-fetching POSTs are in `references/rules.md`. A missing feature is a result: record it. Every non-zero problem count from spec stats becomes a finding, an opinion, or a stated reason why not.
 
 ## 3. Score
 
@@ -89,7 +92,9 @@ Score the 14-item checklist in `agent-api` and list every item in the report. Co
 
 ## 6. Report
 
-Return the report in chat using `references/report-template.md`, or, if asked for a file, write the full report there and reply with the path. Standard violations go in Findings, everything else in Opinions or Ambiguous. Say in the summary that the grade is against the `api-design` standard, not the provider's guidelines. Next steps are offered, not taken. For contract fixes, give the operation, the change and the reason, so `openapi-docs` can apply them. Mark anything inferred.
+Before you write, check your own work: reopen the probe or spec entry behind each finding, recompute every number with a script instead of counting by hand, and check each severity against section 3 and each rule against what it covers.
+
+Return the report in chat using `references/report-template.md`, or, if asked for a file, write the full report there and reply with the path. Standard violations go in Findings, everything else in Opinions or Ambiguous. Insights holds strengths, patterns and surprises, each with evidence. Say in the summary that the grade is against the `api-design` standard, not the provider's guidelines. Next steps are offered, not taken. For contract fixes, give the operation, the change and the reason, so `openapi-docs` can apply them. Mark anything inferred.
 
 ## Rules
 

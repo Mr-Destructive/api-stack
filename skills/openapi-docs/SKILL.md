@@ -37,7 +37,7 @@ Weak description, which agents misuse: "Updates order."
 
 ## Parameters and schemas
 
-- Describe every parameter: unit, format, default, maximum.
+- Describe every parameter: unit, format, default, maximum. The description and the schema must agree: if the text says comma-separated, set `style: form` and `explode: false`. If it says up to 100, set `maximum: 100`.
 - Fixed sets are enums, not prose.
 - Request bodies set `additionalProperties: false`. A typo should fail, not get ignored.
 - Mark required fields. Say what a missing value means if it matters.
