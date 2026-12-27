@@ -20,7 +20,7 @@ OUT = HERE / "out"
 TARGETS = {t["id"]: t for t in json.loads((HERE / "targets.json").read_text())}
 
 AREAS = [
-    "Contract and docs", "Versioning and naming", "Data types", "Errors", "Lists",
+    "Contract and docs", "Versioning", "Data types", "Errors", "Lists",
     "Caching and concurrency", "Retries and idempotency", "Limits", "Auth",
     "Security risks", "Production behaviour", "Observability", "Testing", "Clients",
     "Agent readiness", "QUERY fit",
@@ -144,7 +144,7 @@ def check_one(tid):
         if not re.search(r"\brule\b", b, re.I):
             fails.append(f"finding without a rule: {head(b)}")
     for b in items("Opinions"):
-        if not re.search(r"evidence", b, re.I):
+        if not re.search(r"evidence|\bprobes?\s*#?\d+|#/[A-Za-z]|\(\d{1,3}(\s*(vs|and|,|-|–)\s*\d{1,3})*\)", b, re.I):
             fails.append(f"opinion without evidence: {head(b)}")
     for b in items("Ambiguous"):
         if not re.search(r"\brules?\b|silent", b, re.I):

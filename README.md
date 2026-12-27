@@ -26,9 +26,21 @@ Then ask your agent to audit an API, design an endpoint, or review a spec. Each 
 
 `evals/` runs `api-audit` against live public APIs (GitHub, Stripe, Cloudflare, Spotify, Swagger Petstore, apis.meetgor.com) and grades each report with deterministic checks. See [evals/README.md](evals/README.md).
 
+## Receipts
+
+Each round ran `api-audit` against six live APIs (GitHub, Stripe, Cloudflare, Spotify, Swagger Petstore, apis.meetgor.com) with no credentials and read-only requests. A separate agent then checked every finding against the saved raw responses, the spec and the rule text.
+
+| Round | Items checked | Confirmed | Partly right | False positives | Misgraded | Missed |
+|---|---|---|---|---|---|---|
+| [3](evals/receipts/round-3) | 212 | 174 | 30 | 0 | 8 | 22 |
+| [4](evals/receipts/round-4) | 317 | 269 | 36 | 1 | 11 | 18 |
+| [5](evals/receipts/round-5) | 359 | 296 | 48 | 0 | 15 | 26 |
+
+"Missed" depends on how deep each checker dug, so it is only roughly comparable between rounds. The skill changed between rounds based on these results.
+
 ## Status
 
-Early. `api-audit` has run against several real APIs. The other skills have had fewer runs. Expect rough edges.
+Early. `api-audit` is tested as above. The other skills have had fewer runs.
 
 ## License
 

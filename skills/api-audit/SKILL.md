@@ -29,7 +29,7 @@ The standard is the `api-design` skill's references, plus the `openapi-docs` rul
 ## 1. Find the surface
 
 - **Contract:** for OpenAPI, read the version from `openapi:` and check the document against that version and the `openapi-docs` rules. Use a validator the user has. If none, run a structural check and say a full lint did not run. For missing, generated, sibling or companion specs, see `references/rules.md`.
-- **Spec stats:** download the spec to scratch (`curl -L`) and run `python3 scripts/spec_stats.py <spec>` from this skill's folder. It counts operations, descriptions, examples, request bodies, error responses and media types, documented headers, security schemes, broken refs, paging styles, nested GET parameters, timestamp formats, money-like numbers, secured operations without 401 or 403, 201 creates without `Location`, schema keywords set to null (often a description split by a stray comma), and date-named fields without a format. Use these counts for spec-wide rows instead of counting by hand, and put the operation count in Scope. Name-based counts (paging style, money fields) are hints: confirm one example before you cite them. A zero can mean nothing was declared: with no security schemes, "secured operations without 401 or 403" is 0 by definition.
+- **Spec stats:** download the spec to scratch (`curl -L`) and run `python3 scripts/spec_stats.py <spec>` from this skill's folder. It counts operations, descriptions, examples, request bodies, error responses and media types, documented headers, security schemes, broken refs, paging styles, nested GET parameters, timestamp formats, money-like numbers, secured operations without 401 or 403, 201 creates without `Location`, schema keywords set to null (often a description split by a stray comma), keywords on the wrong type (`minLength` on an array), and date-named fields without a format. Use these counts for spec-wide rows instead of counting by hand, and put the operation count in Scope. Name-based counts (paging style, money fields) are hints: confirm one example before you cite them. A zero can mean nothing was declared: with no security schemes, "secured operations without 401 or 403" is 0 by definition.
 - **Sources:** docs, gateway config and the live index are in `references/discovery.md`.
 - **Large APIs:** above 50 operations, probe a sample: one operation per main group, up to five reads that take a body, and the error paths. If every unauthenticated call gets the same response, one probe per distinct behaviour is enough. Describe the sample in Scope. The Operations table can list the sample plus counts.
 
@@ -46,7 +46,7 @@ For each operation in scope:
 - **Errors:** missing field, wrong type, unknown field, unknown route, and a wrong method (send `QUERY` to a GET-only read route for the 405 check). Send an oversized body only when the limit is documented.
 - **Auth:** no credentials, a wrong credential (an obviously fake value), and, with test credentials, a wrong scope and another caller's resource.
 - **Lists:** paging style, default and maximum size, sort allowlist, and whether the live limits match the docs.
-- **Headers:** `Cache-Control`, `ETag`, `Allow` on 405, a request id, rate-limit headers, `Vary` for every request header that changes the response (including `Authorization`), and `Access-Control-Expose-Headers` for headers clients must read.
+- **Headers:** `Cache-Control`, `ETag`, `Allow` on 405, a request id, rate-limit headers, `Vary` for every request header that changes the response (including `Authorization`, and `Accept-Encoding` on compressed responses), and `Access-Control-Expose-Headers` for headers clients must read.
 - **HEAD:** on GET routes, the same status and headers as GET and no body (`Content-Length` is optional). A mismatch is a Contract and docs finding.
 - **CORS:** an `OPTIONS` preflight, and CORS headers on error responses too. If CORS isn't configured, use a made-up origin and record the result.
 - **Discovery:** the root index, docs links and legacy paths. Record 404s too.
@@ -69,7 +69,7 @@ Severity, for standard violations:
 - **medium:** strong wording without that impact, or "should", "prefer", "by default", or a rule with a stated exception.
 - **low:** naming, style, identifier format and status-code choices with no security or data impact. Other flat rules without impact are medium.
 
-Impact can move a finding one level either way; say why. A finding with security, data or money impact never drops below medium. File a finding under the row whose rule you quote, and mention other rows in its note rather than counting it twice. When impact depends on something you can't test, score medium and state the condition that would make it high. A row's severity is the highest of the findings filed under it. Quote the wording you matched. Don't invent a rule. Judgment cases are in `references/rules.md`.
+Impact can move a finding one level either way; say why. A finding with security, data or money impact never drops below medium. File a finding under the row whose rule you quote, and mention other rows in its note rather than counting it twice. Resources and methods rules (`201` with `Location`, what each method may do) go under Versioning, naming and methods. When impact depends on something you can't test, score medium and state the condition that would make it high. A row's severity is the highest of the findings filed under it. Quote the wording you matched. Don't invent a rule. Judgment cases are in `references/rules.md`.
 
 ## 4. QUERY fit
 
@@ -78,7 +78,7 @@ In scope: reads that take a body, and GETs whose parameters are nested objects, 
 1. Does it change state? If yes, not QUERY.
 2. Is the input large or structured? Flat values and short lists that fit cleanly in a URL mean GET wins. Nested objects and maps keyed by input don't fit.
 3. Would GET hurt, through URL length or sensitive values in logs?
-4. Is the only alternative POST-as-read?
+4. Is the only alternative POST-as-read, or is an existing GET carrying input that breaks URLs?
 5. Does every layer pass QUERY? Check CORS and anything in front of the API.
 
 Verdicts: `n/a (write)` for PUT, PATCH, DELETE and writing POSTs; `n/a (session)` for login and logout GETs; `keep GET`; `GET instead of POST` for a POST-as-read whose input fits a URL; `keep POST (upload or transform)` for read-only POSTs that take a file or don't return a resource; `QUERY`; `QUERY + keep GET`; `QUERY blocked by <blocker>`; `QUERY (not routed)` when the input fits but the route doesn't accept QUERY yet (the POST stays as an alias during migration); `keep GET (QUERY not needed)` when a route accepts QUERY but its input fits a URL.
@@ -89,7 +89,7 @@ Send QUERY only: once for the 405 check; once for each route that passes steps 1
 
 ## 5. Agent readiness
 
-Score the 14-item checklist in `agent-api` and list every item in the report. Count yes, no, `n/a` and `not checked`. All checked items yes is `pass`, some no is `gap`, none yes is `missing`; `n/a` alone doesn't make a pass. A no counts as yes only when the provider's docs give the reason. Live behaviour beats docs: if any response you saw contradicts the docs, the item is no. Only when you have no live evidence at all is it yes, noted "docs only". An item that bundles two features needs both. A documented alternative (`X-RateLimit-*` for `RateLimit-*`) satisfies an item if the docs describe it and the API sends it. For the correlation id, an API that sends its own id but ignores the client's gets a no. Agent evals are not one of the 14. Severity is medium, unless an item stops an agent finishing a task without a workaround.
+Score the 14-item checklist in `agent-api` and list every item in the report. Count yes, no, `n/a` and `not checked`. All checked items yes is `pass`, some no is `gap`, none yes is `missing`; `n/a` alone doesn't make a pass. A no counts as yes only when the provider's docs give the reason. Live behaviour beats docs: if any response you saw contradicts the docs, including a feature that is present but wrong, the item is no. On a large API, one exception doesn't sink an item that most routes meet: answer yes and list the exceptions, unless the exception is a core route. A ready-to-use next link counts as a next step, even with page numbers. Only when you have no live evidence at all is it yes, noted "docs only". An item that bundles two features needs both. A documented alternative (`X-RateLimit-*` for `RateLimit-*`) satisfies an item if the docs describe it and the API sends it. For the correlation id, an API that sends its own id but ignores the client's gets a no. Agent evals are not one of the 14. Severity is medium, unless an item stops an agent finishing a task without a workaround.
 
 ## 6. Report
 
@@ -99,7 +99,9 @@ Return the report in chat using `references/report-template.md`, or, if asked fo
 
 ## Rules
 
-- Every finding cites evidence: a request and response, or a contract path and line (a JSON pointer for minified specs).
+- Every finding cites evidence: a probe number or range (for a pattern across responses), a contract path or JSON pointer, or a spec stats key and its value.
+- Say "every" or "none" only when you checked all of them. Otherwise say how many you checked: "in the 12 responses checked".
+- Mark inferences everywhere, Insights included.
 - A missing feature is a finding, not a skipped check.
 - Say no to QUERY when the evidence says no.
 - Keep the report about the API.

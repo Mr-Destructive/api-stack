@@ -162,8 +162,11 @@ def main():
             if not any(h.lower() == "location" for h in (created.get("headers") or {})):
                 s["creates_201_without_location"] += 1
         secured = op.get("security") if "security" in op else doc.get("security")
-        if secured and any(req for req in secured) and not codes & {"401", "403", "4XX", "4xx"}:
-            s["secured_ops_without_401_or_403"] += 1
+        if secured and any(req for req in secured) and not codes & {"401", "403"}:
+            if codes & {"4XX", "4xx"}:
+                s["secured_ops_with_only_4xx_range"] += 1
+            else:
+                s["secured_ops_without_401_or_403"] += 1
         for p in merged.values():
             if p.get("in") == "header":
                 name = str(p.get("name", "")).lower()
@@ -175,10 +178,13 @@ def main():
         content = (body.get("content") or {}) if isinstance(body, dict) else {}
         schemas = [resolve((m or {}).get("schema") or {}) for m in content.values()]
         empty = bool(content) and all(
-            isinstance(sc, dict) and not sc.get("properties") and not any(
+            isinstance(sc, dict) and sc.get("type", "object") == "object"
+            and not sc.get("properties") and not any(
                 k in sc for k in ("items", "oneOf", "anyOf", "allOf", "$ref", "additionalProperties")
                 if not (k == "additionalProperties" and sc.get(k) is False))
             for sc in schemas)
+        if content and method in ("get", "head", "delete"):
+            s["get_head_delete_declaring_any_body"] += 1
         if content and empty:
             s["empty_request_bodies"] += 1
         elif content:
@@ -241,6 +247,7 @@ def main():
     formats = Counter()
     money = []
     null_keywords = []
+    mismatched = []
     dates_without_format = []
     allowed_null = {"default", "example", "const", "nullable", "enum"}
 
@@ -249,6 +256,16 @@ def main():
             fmt = node.get("format")
             if isinstance(fmt, str) and fmt in ("date-time", "date", "unix-time", "int64", "double", "float", "decimal"):
                 formats[fmt] += 1
+            t = node.get("type")
+            if isinstance(t, str):
+                tset = {t}
+            elif isinstance(t, list) and all(isinstance(x, str) for x in t):
+                tset = set(t)
+            else:
+                tset = set()
+            if tset and (("minLength" in node or "maxLength" in node or "pattern" in node) and "string" not in tset
+                         or ("minItems" in node or "maxItems" in node) and "array" not in tset):
+                mismatched.append(sorted(k for k in ("minLength", "maxLength", "pattern", "minItems", "maxItems") if k in node)[0])
             if "description" in node or "type" in node:
                 for k, v in node.items():
                     if v is None and k not in allowed_null:
@@ -284,7 +301,8 @@ def main():
             "request_bodies_on_get_head_delete", "request_bodies_with_example",
             "request_bodies_strict", "success_responses", "success_responses_with_example",
             "error_responses", "error_responses_specific", "error_responses_default_only", "error_responses_without_body",
-            "secured_ops_without_401_or_403", "paging_offset", "paging_cursor", "paging_both",
+            "secured_ops_without_401_or_403", "secured_ops_with_only_4xx_range",
+            "get_head_delete_declaring_any_body", "paging_offset", "paging_cursor", "paging_both",
             "get_ops_with_nested_query_params", "creates_201", "creates_201_without_location")},
         "duplicate_operationIds": sorted(k for k, v in op_ids.items() if v > 1)[:20],
         "unresolved_refs": len(unresolved),
@@ -293,6 +311,8 @@ def main():
         "error_response_media_types": dict(error_media.most_common(10)),
         "nested_get_examples": nested_examples,
         "schema_formats": dict(formats.most_common()),
+        "keywords_on_wrong_type": len(mismatched),
+        "keywords_on_wrong_type_examples": sorted(set(mismatched))[:5],
         "schema_keywords_set_to_null": len(null_keywords),
         "null_keyword_examples": sorted(set(null_keywords))[:6],
         "date_named_fields_without_format": len(dates_without_format),

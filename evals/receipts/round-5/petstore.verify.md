@@ -1,0 +1,83 @@
+# Verification of `petstore.md`
+
+Checked against the installed `api-audit` skill (`~/.claude/skills/api-audit`) and the `api-design`, `openapi-docs` and `agent-api` references it cites. Every saved probe (01–30) was opened. The spec was downloaded again (`curl -L`, byte-identical to the auditor's copy) and `spec_stats.py` was rerun on it. 4 extra requests were sent, all to the OAuth URL the spec declares (`verify/v01`–`v03`). Probe numbers below refer to `scratch/probes/NN.txt`. The previous round's verify file was overwritten; a copy is at `scratch/verify/previous-round-petstore.verify.md`.
+
+| Item | Verdict | Evidence | Note |
+|---|---|---|---|
+| F1 [high] Lists have no limit or paging | confirmed | 01 and 03 are both 15,011 bytes; 03 META `array_len 66`; 27 `limit=1` returns 2 items; stats `paging_offset 0, paging_cursor 0` | The rule "`limit` has a default and a maximum" exists, and the skill names an unbounded list as high. |
+| F2 [high] Writes the prose says need login declare no security | confirmed | Spec: `createUser`, `updateUser`, `deleteUser` say "This can only be done by the logged in user" and have no `security`; `placeOrder`, `deleteOrder`, `createUsersWithListInput` also have none; `global_security: False`; 6 of 11 writes | The finding itself is accurate. But the Summary's top-three bullet says `deleteOrder`'s description has the "logged in user" line, and it doesn't. It says "For valid response try integer IDs with value < 1000…". |
+| F3 [high] User records readable without credentials | misgraded | 19: 200 with email, phone, masked password; spec `getUserByName` has no `security` | The fact is right. But the quoted rule ("Check ownership of every resource fetched by id") assumes an authenticated caller, and this route is public in the contract. The report also says "on impact alone it would be medium, since no real person's data is exposed", then rates it high "on design". The skill puts high only where strong wording meets real impact. Should be medium, or filed under F2 / "Public routes are a short, explicit list". |
+| F4 [high] `loginUser` takes the password in the query string | confirmed | `#/paths/~1user~1login/get/parameters/1` "The password for login in clear text", `in: query` | High on contract evidence alone is allowed (rules.md) and the finding is marked inferred. |
+| F5 [high] No idempotency keys on creating POSTs | partly right | Spec: no `Idempotency-Key` on `addPet`, `placeOrder`, `createUser`, `createUsersWithListInput` | The evidence is misquoted: `all_headers_documented` lists `request:api_key`, `response:x-rate-limit` and `response:x-expires-after`, not "only `request:api_key`". The point about request headers holds, and high matches rules.md's contract-only example. |
+| F6 [medium] Search descriptions promise comma-separated values | partly right | 02 400 on `available,sold`; 03 returns 66 items, all `available`; 13 `[]`; 05 400 despite `default: available`; spec `status` is `type: string`, `explode: true` | All the stated facts check out. But the report says `tags=tag1&tags=tag2` "returns 8 pets" as the working case. Probe 14's ids are `[4,4,5,7,7,8,12345,12345]`: 5 distinct pets, and every pet with both tags appears twice. The report missed that (FN 1). |
+| F7 [medium] Missing user returns 500, not the documented 404 | confirmed | 23 and 20: 500 `{"code":500,…logged (ID: …)}`; spec `#/paths/~1user~1{username}/get/responses/404` "User not found" | |
+| F8 [medium] Errors are not problem+json and come in two shapes | confirmed | JSON `{code,message}` in 02, 05, 09, 21, 23, 24; plain text `Pet not found` / `Order not found` labelled `application/json` in 10, 16–18; stats `error_responses_without_body: 45` | "All 19 operations rely on `default`" overstates it: every operation has a `default`, but 15 also document specific codes (`error_responses_specific: 26`). |
+| F9 [medium] Declared auth is not enforced | confirmed | 01, 06, 13, 14, 15 return 200 without credentials; 07 returns 200 with `api_key: invalid`; `info.description` "This is a sample Pet Store Server" | The demo exception (medium) is applied correctly. |
+| F10 [medium] 405 has no `Allow`; CORS method list is static | confirmed | 21 and 30: 405 with no `allow`; 22 has `allow: HEAD,GET,OPTIONS`; every probe sends `access-control-allow-methods: GET, POST, DELETE, PUT` | A missing header under a flat rule with no impact is medium. That is right. |
+| F11 [medium] No `ETag`, `Cache-Control` or `Vary` | confirmed | A grep over all 30 probes finds none of these headers (the only hit is the request's own `X-Request-Id` in 26); 26 `If-None-Match` gets 200; 06 vs 12 show `Accept` changes the body | |
+| F12 [medium] Updates have no concurrency control | misgraded | Spec `PUT /pet` and `PUT /user/{username}` have no `If-Match` or 412 | The rule covers "updates to versioned resources". `Pet` and `User` have no version, and the report admits the rule "applies only in part". That makes it an opinion, not a standard violation. |
+| F13 [medium] No machine-readable rate limits | confirmed | No `RateLimit-*`, `X-RateLimit-*` or `Retry-After` in any probe; spec documents `X-Rate-Limit` only on `loginUser`; `createWithList` body is an array with no `maxItems` | |
+| F14 [medium] No request id; client ids ignored | confirmed | 26 sent `X-Request-Id` and `traceparent`, and nothing was echoed; no request-id header in any probe | |
+| F15 [medium] Secured operations don't document 401 or 403 | confirmed | stats `secured_ops_without_401_or_403: 9` | |
+| F16 [medium] Request bodies not strict, no examples | confirmed | stats `request_bodies_strict 0`, `request_bodies_with_example 0`, `success_responses_with_example 0` of 19; `"doggie"` is in the spec as a schema example | |
+| F17 [medium] Descriptions thin, copied, or promise behaviour the server lacks | confirmed | `getOrderById` text checked against 16 (5 gives 404) and 17 (7 gives a plain 404, not an exception); `getInventory` summary vs 15's keys `approved/placed/delivered` (the `Order.status` enum); `createWithList` 200 is a single `User` `$ref`; `updateUser` param "name that need to be deleted" | |
+| F18 [medium] POST used to update; creates return 200 | confirmed | `#/paths/~1pet~1{petId}/post` `updatePetWithForm`; stats `creates_201: 0` | |
+| F19 [medium] Two auth schemes, one OAuth2 implicit | confirmed | `components.securitySchemes`: `api_key` (header) and `petstore_auth` (implicit flow); `deletePet` declares an `api_key` header parameter | |
+| F20 [low] Singular collections, verbs in paths | partly right | `/pet`, `/user`, `/store/order` | The plural part matches "Collections are plural nouns". No quoted rule bans verb paths, and "POST creates or triggers" allows action routes. The verb half is an opinion. |
+| F21 [low] Timestamp naming and id format | confirmed | `Order.shipDate` is `date-time`, not named `*_at`; stats `int64: 12`; live ids are integers | Low fits "naming … identifier format". |
+| F22 [low] No root index | misgraded | 25: `GET /api/v3/` returns 404 | The fact is right. But "Every group of routes has a root…" is a flat rule that isn't naming, style, id format or a status-code choice. The skill says "Other flat rules without impact are medium". |
+| O1 [opinion, medium] User read model includes `password` | confirmed | 19 `"password":"XXXXXXXXXXX"`; spec `User.password` | |
+| O2 [opinion, low] Unknown query params silently ignored | confirmed | 27 | rules.md makes this an opinion unless the docs promise strict input. |
+| O3 [opinion, low] Unsupported `Accept` gets JSON 200, not 406 | confirmed | 11 `Accept: text/csv` gets 200 `application/json` | The standard doesn't list 406, so opinion is right. |
+| O4 [opinion, low] Errors and headers reveal implementation details | misgraded | 09 `couldn't convert 'abc' to type 'class java.lang.Long'`; `server: Jetty(9.4.53.v20231009)` on all 30; 22 Jersey WADL | The report says this is "not on the standard's list", but it only checked the conventions.md 500 rule. security.md, Output handling: "Errors contain no internals or secrets." A Java class name is an internal, so the error-body part is a standard violation under Security risks (low or medium). The `server` header part can stay an opinion. |
+| O5 [opinion, low] OAuth2 implicit discouraged by RFC 9700 | confirmed | `#/components/securitySchemes/petstore_auth/flows/implicit` | RFC 9700 (OAuth 2.0 Security BCP) says the implicit grant SHOULD NOT be used. |
+| O6 [opinion, low] Unused `components.requestBodies` | confirmed | `Pet` and `UserArray` are defined; a grep finds no `$ref` to `#/components/requestBodies/*` | |
+| A1 Should a spec document 401 for routes the server never protects? | confirmed | stats 9; 01 and 07 return 200 | Both openapi-docs rules exist and pull in opposite directions. |
+| A2 Is the whole API public by design? | partly right | info.description says "sample"; 9 operations declare `security` | The resolution (demo, gap at medium) is right. But it isn't ambiguous under the skill's definition: the contract declares security, so "Public by design" doesn't apply and rules.md's demo clause settles it. No two rules conflict. |
+| Strength: validation is precise and contract-driven | confirmed | 04, 05, 09, 29 | |
+| Strength: 500s generic with a log id | confirmed | 20, 23 | Generic in form only: the case behind these 500s is a not-found (F7). |
+| Strength: HEAD matches GET | confirmed | 08 vs 06: same status, headers and `content-length: 161`; empty body | |
+| Strength: content negotiation returns "a correct XML `Pet`" | partly right | 12 returns XML with root `<Pet>` | Negotiation works, but the XML isn't "correct" by the contract: `#/components/schemas/Pet/xml/name` is `pet`, and XML names are case-sensitive (FN 8). |
+| Strength: CORS headers on errors | confirmed | 02, 10, 21, 23 | |
+| Strength: OPTIONS gives an accurate `Allow` | confirmed | 22 `HEAD,GET,OPTIONS` for a GET-only route | |
+| Strength: contract structurally clean | confirmed | stats: 0 unresolved refs, 0 duplicate ids, 0 missing summary or description, 3/3 tags described | |
+| Pattern: server follows schema, prose never checked | confirmed | 02, 03, 05, 13 | |
+| Pattern: validation wired to contract, auth isn't | confirmed | 04/05/09 vs 01/06/07/15 | Inferred, and consistent with the evidence. |
+| Pattern: two error layers | confirmed | Framework JSON in 21, 24, 25, 30; handler plain text in 10, 16 | |
+| Pattern: no shared HTTP layer | confirmed | Header grep over all 30 probes | |
+| Surprise: second `status` value dropped | confirmed | 03 META `{'available': 66}` | |
+| Surprise: `tags=tag1,tag2` returns `[]` | confirmed | 13 `content-length: 2`, body `[]`; description says "Use tag1, tag2, tag3 for testing" | |
+| Surprise: every unknown username returns 500 | confirmed | 20, 23 | Generalised from two samples. |
+| Surprise: inventory keyed by order statuses | confirmed | 15; `Order.status` enum `placed/approved/delivered` | |
+| Surprise: static `access-control-allow-methods` | confirmed | 22 vs 30; QUERY absent from the list | |
+| Surprise: trailing slash accepted | confirmed | 28 is the same as 06 | |
+| Scorecard: Contract and docs (gap, medium) | confirmed | Counts match stats | The row should also carry the contract misses below (FN 2, 3, 4, 6, 8). Its severity stays medium. |
+| Scorecard: Versioning and naming (gap, medium) | confirmed | F18 | |
+| Scorecard: Data types (gap, low) | confirmed | F21; stats `money_like_number_fields: 0` | |
+| Scorecard: Errors (gap, medium) | confirmed | F7, F8, F10 | |
+| Scorecard: Lists (gap, high) | confirmed | F1 | |
+| Scorecard: Caching and concurrency (missing, medium) | confirmed | F11 | The F12 misgrade doesn't change the row. |
+| Scorecard: Retries and idempotency (missing, high) | confirmed | F5 | |
+| Scorecard: Limits (gap, medium) | confirmed | F13 | |
+| Scorecard: Auth (gap, high) | confirmed | F2 carries high; F9 medium | Over-scoped reads (FN 7) also belong here. |
+| Scorecard: Security risks (gap, high) | confirmed | F4 still carries high even with F3 moved to medium | The Java-class leak (O4) belongs in this row. The row calls CORS `*` "fine for header auth". conventions.md says "`*` only for public APIs without credentials", and this API declares auth schemes. That is arguable either way, so it isn't counted as a miss. |
+| Scorecard: Observability (missing, medium) | confirmed | F14 | |
+| Scorecard: Agent readiness (gap, medium; 1/12/1/0) | confirmed | Recounted the 14 items: 1 yes, 12 no, 1 n/a (stats `deprecated: 0`) | |
+| Scorecard: QUERY fit (pass) | confirmed | stats `get_ops_with_nested_query_params: 0`, `request_bodies_on_get_head_delete: 0`; no read takes a body | |
+
+Production behaviour, Testing and Clients are `not checked` in the report and weren't verified. The request tally (GET 27, HEAD 1, OPTIONS 1, QUERY 1, total 30) matches the 30 probe files.
+
+## False negatives
+
+1. **`findByTags` returns duplicate entries.** Probe 14 (`tags=tag1&tags=tag2`) returns ids `[4,4,5,7,7,8,12345,12345]`. Each pet that carries both tags appears once per matching tag. A client counting results gets 8 where there are 5, and an agent can act twice on one pet. The report counted this as the working case ("returns 8 pets"). Contract and docs / Lists, medium.
+2. **The declared OAuth2 `authorizationUrl` is broken.** `#/components/securitySchemes/petstore_auth/flows/implicit/authorizationUrl` is `https://petstore3.swagger.io/oauth/authorize`. It returned `HTTP/2 502` with an HTML "502 Bad Gateway" page on GET and HEAD, with and without parameters (`verify/v01`–`v03`, three tries over about 12 s). The only token flow in the contract can't be used. The skill: contract routes that fail are findings. Contract and docs / Auth, medium.
+3. **A limit stated only in prose.** The `deleteOrder` description says "try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors", but `#/paths/~1store~1order~1{orderId}/delete/parameters/0/schema` has no `maximum`. explore.md: "A limit stated only in prose is a Contract and docs finding." Medium. Contract only, not probed (DELETE).
+4. **`updatePetWithForm` says "form data" but takes query parameters.** Its description is "Updates a pet resource based on the form data", yet `#/paths/~1pet~1{petId}/post` has no `requestBody`: `name` and `status` are `in: query`. Its `status` is also a free `string`, while `Pet.status` is the enum `available/pending/sold` ("Fixed sets are enums, not prose"). Contract and docs, medium.
+5. **Documented response headers are not exposed to browsers.** Every response (01–30) sends the same static `access-control-expose-headers: Content-Disposition`. `loginUser` documents `X-Rate-Limit` and `X-Expires-After` response headers that browser clients would therefore be unable to read. The skill's Headers check names `Access-Control-Expose-Headers` "for headers clients must read", and production.md says "Expose custom headers to browsers explicitly." Inferred, since `loginUser` itself wasn't sent (session GET). Low or medium.
+6. **Operations whose only documented error is `default` aren't named.** `createUser`, `createUsersWithListInput`, `getInventory` and `logoutUser` document only `200` and `default`. explore.md says "errors documented only as `default`" must become a finding, an opinion or a stated reason. The report folds this into "all 19 operations rely on `default`", which is inaccurate (F8 note). Contract and docs, medium.
+7. **Reads require a write scope.** `findPetsByStatus`, `findPetsByTags` and `getPetById` declare `petstore_auth: [write:pets, read:pets]`. Within one security requirement object, every listed scope is required, so a read-only token can't call a read. The report's Operations table shows the scopes for `PUT /pet` but never flags them on reads. conventions.md, Auth: "Declare scopes per operation in the contract". Least privilege is broken by the contract itself. Auth, medium.
+8. **XML root element doesn't match the contract.** Probe 12 returns `<Pet>…</Pet>`, while `#/components/schemas/Pet/xml/name` is `pet`. XML names are case-sensitive, so a client generated from the spec won't find its root element. The report lists the XML as a strength. Contract and docs, low or medium.
+
+Checked with no miss found: CORS on errors (present), HEAD (matches), request ids (absent, reported), caching headers (absent, reported), rate-limit headers (absent, reported), and spec counts (every number in the report matches a rerun of `spec_stats.py`, except the `all_headers_documented` quote in F5).
+
+confirmed 51, partly right 5, false positive 0, unsupported 0, misgraded 4, false negatives 8

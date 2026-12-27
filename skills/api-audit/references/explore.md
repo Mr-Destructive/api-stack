@@ -24,6 +24,13 @@ For each area, compare what the docs say, what the spec declares, and what the s
 - **Headers:** documented against sent: rate limits (do the remaining counts fall as you spend them, or jump between instances?), `ETag`, request id, `Location` on 201, and `Vary` for every request header that changes the response, including version headers.
 - **Status codes:** documented against returned, for the same case.
 
+- **Results:** read the data, not just the status. Look for duplicates, wrong order, and fields that differ from the schema.
+- **Descriptions against shape:** a description that says "form data" or "comma-separated" must match where and how the parameters are declared.
+- **Every media type:** if the API serves JSON and XML, check each against the schema (XML element names are case-sensitive).
+- **Spec examples:** compare them with live bodies. An example with an error code or field the server never sends misleads every client generated from it.
+- **Undocumented headers:** headers the server always sends (a version header, say) but the spec never mentions.
+- **Declared URLs:** fetch every URL the spec declares (servers, auth URLs, docs links). A broken one is a Contract and docs finding.
+
 ## Push on edges, safely
 
 Read-only probes that show design quality: boundaries (0, negative, maximum plus one), wrong types, unknown parameters, empty and very long strings, unusual `Accept` values, conditional requests, version headers, and trailing slashes or case changes in paths. Watch for silent failures: a 200 with an empty result where an error was due is worse than a 400.

@@ -1,0 +1,59 @@
+# Verification of petstore.md
+
+Sources checked: the saved probes 01–28; the spec downloaded again with `curl -L` and run through `spec_stats.py` (19 operations, 13 paths, 8 GET / 6 POST / 3 DELETE / 2 PUT, 45 error responses, 0 error media types, 0 of 6 request bodies and 0 of 19 success responses with an example, 9 operations with their own `security`); the api-design references (`conventions.md`, `security.md`, `query-method.md`, SKILL.md section 4); the agent-api checklist; and the openapi-docs field table. I sent 2 live requests of my own, saved under `verify/`: `v01` HEAD `/pet/findByStatus?status=available` and `v02` GET `/pet/findByTags?tags=tag1,tag3`.
+
+Probe 02 (rebuilt): my own HEAD (v01) gives the same headers, including `content-length: 0`, so probe 02 can be trusted.
+
+| Item | Verdict | Evidence | Note |
+|---|---|---|---|
+| F: [high] Lists unbounded, paging params ignored | confirmed | Probe 01 header line: "total 14507 bytes", no `content-length` or `Link`. Probe 25 has 10 `"status":"sold"` items even though it sent `limit=1&cursor=abc&sort=name`. The spec has no paging params. | High follows the skill's wording ("an unbounded list … is high"). The quoted rule exists in conventions, Lists. |
+| F: [high] Creating POSTs don't accept `Idempotency-Key` | confirmed | The spec has no `Idempotency-Key` param on addPet, placeOrder, createUser or createUsersWithListInput. `headers_documented: {}` is correct, because the script only counts a watch-list of headers. | The rule quote is exact. High depends on counting a duplicate record as data impact. That fits the skill, but it is the weakest high (inferred, demo store, no money). |
+| F: [medium] Missing user → 500; `constructor` → 500 | confirmed | Probes 17 and 21: 500 `{code,message}`. The spec documents `404 User not found` for getUserByName. Probes 10 and 14 return 404 for pets and orders. | Both quotes exist. The skill's retry example allows raising it one level from low, and the auditor gave a reason. |
+| F: [medium] Errors not RFC 9457 | confirmed | Probes 03, 04, 09, 15, 18, 19 are all `application/json {code,message}`. | Medium is right ("every error", no impact). Rejecting the documented-alternative case is right: no docs describe the format, and 404 bodies differ. Side note: the spec defines an `ApiResponse {code,type,message}` schema that no response references. |
+| F: [medium] 404 bodies plain text labelled JSON | confirmed | Probe 10 `Pet not found` (13 B), probe 28 the same, probe 14 `Order not found`, all `content-type: application/json`. Probe 18 is a JSON 404. | |
+| F: [medium] No `ETag`, `Cache-Control` or `Vary` | confirmed | A grep of all 28 probes and v01/v02 finds none of these headers. Probe 07 (JSON) and probe 23 (XML) are the same URL with no `Vary: Accept`. | All three quotes exist in conventions, Caching. |
+| F: [medium] Auth declared but not enforced (demo) | confirmed | Probes 07, 08, 11, 12, 01, 06 all return 200 without a credential or with `api_key: invalid`. The spec declares `security` on those operations. `info.description` says "This is a sample Pet Store Server". | This is the skill's demo judgment case: gap, medium. |
+| F: [medium] More than one machine scheme, and none is bearer | partly right | The spec has `api_key` (apiKey header) and `petstore_auth` (oauth2 implicit). | "More than one scheme" is right. "None is bearer" is wrong: OAuth2 access tokens are bearer tokens (`Authorization: Bearer`). The rule "One scheme for machines: bearer tokens" still isn't met, because there are two schemes. |
+| F: [medium] Errors expose internal type names | confirmed | Probes 09 and 15: "couldn't convert `abc` to type `class java.lang.Long`". | The quote exists in security, Output handling. Medium is right. |
+| F: [medium] Contract and live drift | confirmed | Probe 05: a comma list gets 400. Probe 21: 500, not 404. The spec has `required: true` plus `default`, and probe 04 gets 400. Probe 11 inventory keys `approved/placed/delivered` match the Order status enum, not the Pet enum. createUser, updateUser and deleteUser have no `security`. | Every sub-claim checks out. The cited rule ("Derive … so they can't drift apart") is about how to build the API, so it is a loose fit, but it exists and medium is defensible. The 500 is also counted in F3. The same drift on findByTags was missed (see False negatives). |
+| F: [medium] No root index | confirmed | Probe 22: `GET /api/v3/` → JSON 404. | The quote exists. The skill names a missing route index as medium. |
+| F: [medium] No rate-limit headers | confirmed | No `ratelimit-*`, `x-ratelimit-*` or `retry-after` in any probe. In the spec, `X-Rate-Limit` appears only on the loginUser 200 response. | |
+| F: [medium] No request id | confirmed | Probe 23 sent `X-Request-Id` and `traceparent`, and neither came back. No response has a request-id header. | |
+| F: [medium] `GET /user/logout` changes state | confirmed | Spec: logoutUser summary "Logs out current logged in user session". | "GET reads" exists. Medium (flat rule, small impact) is in line with the skill. |
+| F: [low] Singular collections and verbs in paths | partly right | The spec paths are as listed. | Singular collections and `findByStatus`/`findByTags` are right. But the rule says "Verbs only in action sub-resources", and `/pet/{petId}/uploadImage` (and arguably `/user/createWithList`) are action sub-resources, so they shouldn't be listed as violations. |
+| F: [low] Creation returns 200, not 201; POST used for partial update | confirmed | addPet, placeOrder and createUser document only 200. updatePetWithForm takes `name` and `status` as query params. | Low fits a status-code choice. |
+| F: [low] 405 without `Allow` | confirmed | Probe 19: 405 with no `allow` header. Probe 20 (OPTIONS) does have `allow: HEAD,GET,OPTIONS`. | |
+| F: [low] 400 for a well-formed invalid enum | confirmed | Probe 03: 400 for `status=bogus`. | This is the skill's own example (400 vs 422 is low). |
+| F: [low] Timestamp and id conventions | confirmed | Probe 13 `shipDate` is ISO 8601 UTC. The spec has `Pet.id` and `Order.id` as int64. | Both quotes exist in conventions, Data. |
+| O: [medium] Password in query string on login | confirmed | Spec loginUser `password` is `in: query`, "in clear text". | "Sensitive values should stay out of URLs and logs" is in query-method.md only as a sign that QUERY fits, not as a rule, so opinion is defensible. |
+| O: [medium] Public user lookup returns email, phone and a password field | confirmed | Probe 16. The password is masked as `XXXXXXXXXXX`. | |
+| O: [low] Server and framework versions disclosed | confirmed | `server: Jetty(9.4.53.v20231009)` in every probe. Probe 20 WADL: `Jersey: 2.40`. | |
+| O: [low] OAuth implicit flow | confirmed | Spec `petstore_auth.flows.implicit`. | |
+| O: [low] HEAD on list route reports `content-length: 0` | confirmed | Probe 02 matches my own HEAD (v01): `content-length: 0`. GET (probe 01) streams 14,507 bytes with no length. | Not an api-design rule (RFC 9110 behaviour), so opinion is right. |
+| O: [low] `Accept: text/plain` gets JSON instead of 406 | confirmed | Probe 26: 200 `application/json`. | 406 really is absent from the conventions status list. |
+| A: `If-Match` on PUTs | confirmed | The spec has no `If-Match` param on either PUT and no version field in the schemas. | The quoted rule exists, and "versioned" is undefined, so ambiguous is fair. |
+| A: CORS `*` while auth is declared | confirmed | Probe 20: `access-control-allow-origin: *`, `allow-headers` include `api_key, Authorization`, no allow-credentials. | The quoted rule exists. The Security risks row calls the same CORS fact "(pass)", which slightly contradicts this. |
+| Row: Contract and docs (gap, medium) | confirmed | The spec counts match (45 error responses, 0 media types, 0/6 and 0/19 examples). Probe 22. | Misses 401/403 missing from secured operations and the findByTags drift (see False negatives). |
+| Row: Versioning and naming (gap, medium) | confirmed | Spec paths. Highest finding is logout, medium. | |
+| Row: Data types (gap, low) | confirmed | Probe 13, spec schemas. No money fields. | |
+| Row: Errors (gap, medium) | confirmed | As F3–F5, F17, F18. | |
+| Row: Lists (missing, high) | confirmed | Probes 01 and 25. | |
+| Row: Caching and concurrency (gap, medium) | confirmed | No `ETag`, `Cache-Control` or `Vary` anywhere. | Nothing in the row is present, so `missing` would arguably fit better than `gap`. Severity is unaffected. |
+| Row: Retries and idempotency (missing, high) | confirmed | Spec. | Inferred from the contract, and labelled as inferred. |
+| Row: Limits (gap, medium) | confirmed | No rate-limit headers. Body cap not checked. | |
+| Row: Auth (gap, medium) | confirmed | Probes 01, 06, 07, 08, 11, 12. | "Scopes declared per operation (pass)" is literally true, but every read requires `write:pets` (see False negatives). |
+| Row: Security risks (gap, medium) | confirmed | Probes 09, 15, 17, 20, 21. | |
+| Row: Observability (gap, medium) | confirmed | Probe 23. | No request id is present at all, so arguably `missing`. |
+| Row: Agent readiness (gap, medium) | confirmed | Items 1 (yes) and 12 (n/a, `deprecated: 0`) check out. The no's are backed by probes 01, 11, 14, 21, 23, 25 and the spec (`request_bodies_strict: 0`). | The count of 2 of 14 is right. Nothing blocks a read, so medium is right. |
+| Row: QUERY fit (pass) | confirmed | No read takes a body. findByTags is a flat string array and findByStatus one enum. Probe 19 shows a Jersey 405, not an edge block. | |
+
+## False negatives
+
+1. **findByTags drifts from its description the same way findByStatus does, and fails silently.** The description says "Multiple tags can be provided with comma separated strings", but the parameter is `explode: true`. My request v02, `GET /pet/findByTags?tags=tag1,tag3`, returned `200 []` (content-length 2). The same tags sent as repeated params return 8 pets (probe 06). This is worse than the findByStatus drift: instead of a 400, the caller gets an empty success. It belongs in the Contract and docs drift finding (standard, medium).
+2. **Secured operations document no 401 or 403.** In the spec, none of the 9 operations with `security` (updatePet, addPet, findPetsByStatus, findPetsByTags, getPetById, updatePetWithForm, deletePet, uploadFile, getInventory) has a 401 or 403 response. openapi-docs requires "every documented failure: 401, 403, 404, 409, 422, 429 where they apply". This is a Contract and docs gap that the audit didn't list, though it said it checked the spec against openapi-docs.
+3. **Read operations require the write scope.** findPetsByStatus, findPetsByTags and getPetById declare `petstore_auth: ['write:pets', 'read:pets']`, so a read-only token can't call them. The Auth row scores scopes as "(pass)". No api-design rule spells out least privilege, so this should be an opinion (medium), but it is a real contract problem the audit missed.
+4. **Absent fields come back differently in JSON and XML.** Probe 07 (JSON) for pet 10 leaves out `category` and `status`. Probe 23 (XML) for the same pet sends empty `<category/>` and `<status/>` elements, which an XML client reads as present-but-empty. Conventions, Data: "Nullable and absent are different. Define the difference in the schema, and keep it the same everywhere." Low.
+
+Checked and found no further misses: the CORS preflight (static `*`, no credentials, no `Vary: Origin` needed with `*`); rate-limit headers (none anywhere); request ids (none); caching headers (none, apart from a meaningless `last-modified` equal to the request time on OPTIONS); auth behaviour (not enforced, so the 401 error format can't be triggered); and the spec counts (all of the report's numbers match `spec_stats.py` and the spec).
+
+**Totals:** confirmed 38, partly right 2, false positive 0, unsupported 0, misgraded 0, false negatives 4

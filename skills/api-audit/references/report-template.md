@@ -15,7 +15,7 @@ Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
 | Area | Result | Severity if gap or missing (`-` otherwise) | Evidence |
 |---|---|---|---|
 | Contract and docs | | | |
-| Versioning and naming | | | |
+| Versioning, naming and methods | | | |
 | Data types (dates, money) | | | |
 | Errors | | | |
 | Lists | | | |
@@ -88,6 +88,7 @@ One line per method, then the total. Keep this format exactly.
 - PUT: 0
 - PATCH: 0
 - DELETE: 0
+- No response: <n> (counted above; connection dropped or timed out)
 - Total: <n> of <budget>
 
 ## Next steps
