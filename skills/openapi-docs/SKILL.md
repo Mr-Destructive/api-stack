@@ -14,7 +14,7 @@ Write plainly. Short sentences. No jargon.
 - New specs target **OpenAPI 3.2**, declared in `openapi:`. For an existing document, follow the version it declares, and don't rewrite it to 3.2 without a reason.
 - Check that your renderer and generators show what you rely on: QUERY operations, tag groups, streaming items. If something isn't supported, say so in the report.
 - Lint on every change, and fail CI on errors. Redocly and Spectral both work.
-- No linter installed? Run a structural check: every `$ref` resolves, `operationId`s are unique, and every request body sets `additionalProperties`. Say in the report that a full lint did not run.
+- No linter installed? Run a structural check: every `$ref` resolves, `operationId`s are unique, and every request body sets `additionalProperties`. The `api-audit` skill's `scripts/spec_stats.py` gives these counts. Say in the report that a full lint did not run.
 
 ## Every operation
 

@@ -3,7 +3,8 @@
 ## Summary
 
 - **API:** <name, base URL(s), contract location>
-- **Scope:** <what was probed, what was only read, and what was run>
+- **Scope:** <operation count from spec stats, sample size and how it was chosen, what was probed, what was only read>
+- **Graded against:** the `api-design` standard, not the provider's own guidelines
 - **Overall:** <one paragraph: how sound, and the one thing to fix first>
 - **Top three findings:** <severity, one line each>
 

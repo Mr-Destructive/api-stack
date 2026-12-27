@@ -23,6 +23,8 @@ The standard is the `api-design` skill and its `references/` folder. Read the se
 - **Invalid write bodies:** send one only with approval, and only a body the API must reject before writing, such as an unknown field. Otherwise mark the check `not checked`.
 - **Credentials:** use a test credential the user gives you. Without one, mark auth-gated checks `not checked` and say why. Don't create accounts or sessions. Treat any response that creates data or sets a session as a write.
 - **Running a local copy:** copy the project to scratch and run the copy against a test database. Turn off writes into the project folder. Change config in the copy only. Stop the server when done.
+- **Request budget:** 50 requests to the API host unless the user sets another number. Spec and docs downloads don't count. Send one request at a time, at least a second apart. Read the rate-limit headers, and stop if you get a 429.
+- **APIs you don't own:** no credentials unless the user gives you some, so probe unauthenticated responses and mark the rest `not checked`. Never use a personal token you find on the machine.
 - Keep secrets out of the report.
 
 ## 1. Find the surface
@@ -31,6 +33,9 @@ The standard is the `api-design` skill and its `references/` folder. Read the se
 - **No spec file:** if the framework generates it at runtime, fetch it, save a copy in scratch, and lint that. If there is no spec at all, say so. Treat the written docs as the promise, and score `Contract and docs` as `missing`.
 - **Normative companion docs:** if the contract names another document as normative, read it. It is contract text.
 - **Docs, gateway config, live index:** see `references/discovery.md`.
+- **Spec stats:** download the spec once to scratch and run `python3 scripts/spec_stats.py <spec>` from this skill's folder. It counts operations, missing descriptions, examples, strict request bodies, error media types, documented headers and security schemes. Score spec-wide rows from these counts, and put the operation count in the report's Scope line.
+- **Large APIs:** with more than 50 operations, probe a sample. Include at least one operation per main group, every read that takes a body, and the error paths. Say the sample size and how you chose it in Scope.
+- **Docs that promise more than the spec:** if the docs describe a feature the spec leaves out (an idempotency header, a rate-limit header), score the feature from the docs and raise a contract finding for the gap.
 
 Make a table: `method | path | auth | read or write | in contract | evidence`. Routes missing from the contract, and contract routes that 404, are findings. If sources disagree, the disagreement is the finding.
 
@@ -77,6 +82,7 @@ Judgment cases:
 - **Two valid codes:** if the standard names only one, the other is low.
 - **Deliberate deviation:** a project's own normative document may choose differently. That's a finding only if the reason isn't written down.
 - **Rule written for a bigger system:** apply it as written, and note in the summary that it was meant for a larger system.
+- **Documented alternative convention:** a provider may use its own consistent, documented convention instead of the standard's choice, such as its own error envelope or `X-RateLimit-*` headers. Score the row `gap` with medium severity, unless the difference hurts security, data or money. Link the provider's docs.
 
 ## 4. QUERY fit
 
@@ -98,7 +104,7 @@ Score the checklist in `agent-api`. All items yes is pass, some no is gap, none 
 
 ## 6. Report
 
-Return the report in chat using `references/report-template.md`. Write a file only if asked. Next steps are offered, not taken. For contract fixes, give the operation, the change and the reason, so `openapi-docs` can apply them. Mark anything inferred.
+Return the report in chat using `references/report-template.md`. Write a file only if asked. Say in the summary that the grade is against the `api-design` standard, not the provider's own guidelines. Next steps are offered, not taken. For contract fixes, give the operation, the change and the reason, so `openapi-docs` can apply them. Mark anything inferred.
 
 ## Rules
 

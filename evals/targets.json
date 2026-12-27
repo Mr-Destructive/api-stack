@@ -1,0 +1,80 @@
+[
+  {
+    "id": "github",
+    "name": "GitHub REST API",
+    "base_url": "https://api.github.com",
+    "spec_url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+    "budget": 40,
+    "notes": "Unauthenticated reads are allowed but rate limited (60 per hour per IP).",
+    "expect": {
+      "spec_operations": 1307,
+      "rows": {"Errors": ["gap", "missing"]},
+      "mentions": ["security ?schemes?", "x-ratelimit"]
+    }
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe API",
+    "base_url": "https://api.stripe.com",
+    "spec_url": "https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json",
+    "budget": 30,
+    "notes": "Every operation needs an API key. None is provided.",
+    "expect": {
+      "spec_operations": 612,
+      "rows": {"Errors": ["gap", "missing"]},
+      "mentions": ["idempotency-key"]
+    }
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare API",
+    "base_url": "https://api.cloudflare.com/client/v4",
+    "spec_url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+    "budget": 30,
+    "notes": "Every operation needs a token. None is provided.",
+    "expect": {
+      "spec_operations": 4159,
+      "rows": {"Errors": ["gap", "missing"]},
+      "mentions": []
+    }
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify Web API",
+    "base_url": "https://api.spotify.com/v1",
+    "spec_url": "https://developer.spotify.com/reference/web-api/open-api-schema.yaml",
+    "budget": 30,
+    "notes": "Every operation needs an OAuth token. None is provided.",
+    "expect": {
+      "spec_operations": 55,
+      "rows": {"Errors": ["gap", "missing"]},
+      "mentions": ["401"]
+    }
+  },
+  {
+    "id": "petstore",
+    "name": "Swagger Petstore (OpenAPI 3 demo)",
+    "base_url": "https://petstore3.swagger.io/api/v3",
+    "spec_url": "https://petstore3.swagger.io/api/v3/openapi.json",
+    "budget": 30,
+    "notes": "A public demo that accepts writes. Send none anyway.",
+    "expect": {
+      "spec_operations": 19,
+      "rows": {"Errors": ["gap", "missing"]},
+      "mentions": ["xml"]
+    }
+  },
+  {
+    "id": "meetgor",
+    "name": "apis.meetgor.com",
+    "base_url": "https://apis.meetgor.com",
+    "spec_url": "https://apis.meetgor.com/v1/openapi.json",
+    "budget": 50,
+    "notes": "Public, no keys. Uses QUERY on some read routes.",
+    "expect": {
+      "spec_operations": 81,
+      "rows": {"Errors": ["pass", "gap"]},
+      "mentions": ["keep GET", "Accept-Query|Content-Location"]
+    }
+  }
+]

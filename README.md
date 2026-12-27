@@ -22,6 +22,10 @@ cp -r skills/* ~/.claude/skills/
 
 Then ask your agent to audit an API, design an endpoint, or review a spec. Each skill loads when its description matches the request.
 
+## Evals
+
+`evals/` runs `api-audit` against live public APIs (GitHub, Stripe, Cloudflare, Spotify, Swagger Petstore, apis.meetgor.com) and grades each report with deterministic checks. See [evals/README.md](evals/README.md).
+
 ## Status
 
 Early. `api-audit` has run against several real APIs. The other skills have had fewer runs. Expect rough edges.

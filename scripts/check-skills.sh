@@ -26,6 +26,15 @@ for dir in skills/*/; do
     [ -e "$dir/$ref" ] || err "$name: mentions $ref, which does not exist"
   done < <(grep -oE 'references/[A-Za-z0-9_./-]+\.md' "$file" | sort -u)
 
+  # Scripts this skill tells the agent to run must exist (mentions of
+  # another skill's script name that skill in the same line, and are skipped).
+  while read -r line; do
+    printf '%s' "$line" | grep -qE '`[a-z-]+` skill' && continue
+    for ref in $(printf '%s' "$line" | grep -oE 'scripts/[A-Za-z0-9_./-]+\.(py|sh)'); do
+      [ -e "$dir/$ref" ] || err "$name: mentions $ref, which does not exist"
+    done
+  done < <(grep -E 'scripts/[A-Za-z0-9_./-]+\.(py|sh)' "$file")
+
   # Length guard: long files are hard to load.
   lines=$(wc -l < "$file")
   [ "$lines" -le 150 ] || err "$name: SKILL.md is $lines lines (max 150)"
