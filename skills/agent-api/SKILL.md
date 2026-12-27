@@ -30,7 +30,7 @@ Each item is yes or no.
 13. A correlation id, accepted, passed through and logged.
 14. Returned content is marked as data, not control fields.
 
-**Scoring for an audit:** all yes is pass. Some no is gap. None yes is missing. A no with a recorded reason counts as yes. Severity is medium by default, and high only when the item blocks a read or write. Say the checklist is a draft.
+**Scoring for an audit:** the `api-audit` skill's section 5 is the scoring rule. In short: all checked items yes is pass, some no is gap, none yes is missing. A no counts as yes only when the provider's docs give the reason. Severity is medium, and high only when an item stops an agent finishing a task without a workaround. Say the checklist is a draft.
 
 ## The tool surface: fewer, better operations
 

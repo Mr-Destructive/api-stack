@@ -35,7 +35,7 @@ Each row: `pass`, `gap`, `missing`, `ambiguous` or `not checked` (with reason).
 
 | Method | Path | Auth | Reads / writes | In contract | Evidence | QUERY verdict |
 |---|---|---|---|---|---|---|
-| | | | | | | n/a (write) / keep GET / keep POST (write) / keep POST (upload or transform) / QUERY / QUERY + keep GET / QUERY blocked by <name> / QUERY (not routed) / keep GET (QUERY not needed) |
+| | | | | | | n/a (write) / n/a (session) / keep GET / keep POST (upload or transform) / QUERY / QUERY + keep GET / QUERY blocked by <name> / QUERY (not routed) / keep GET (QUERY not needed) |
 
 ## Findings
 

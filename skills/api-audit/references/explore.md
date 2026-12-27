@@ -16,12 +16,12 @@ Choose three to five areas for depth, and name them in Scope:
 
 For each area, compare what the docs say, what the spec declares, and what the server does. Every disagreement is a finding. Check:
 
-- **Limits:** the guide's maximum, the spec's `maximum`, and what the server accepts. Send the maximum and the maximum plus one.
+- **Limits:** the guide's or description's maximum, the schema's `maximum`, `maxItems` and `maxLength`, and what the server accepts. A limit stated only in prose is a Contract and docs finding. Send the maximum and the maximum plus one.
 - **Enums and formats:** does the server reject a value outside the enum, or a malformed date?
 - **Parameter encoding:** does `a,b` behave the way the spec's `style` and `explode` say, and the way the description says?
 - **Required fields and defaults:** what happens when a value is missing, and which default applies.
 - **Error shapes:** the same error on different routes, and the spec's error schema against the live body (extra or missing fields).
-- **Headers:** documented against sent: rate limits, `ETag`, request id, `Location` on 201, and `Vary` for every request header that changes the response, including version headers.
+- **Headers:** documented against sent: rate limits (do the remaining counts fall as you spend them, or jump between instances?), `ETag`, request id, `Location` on 201, and `Vary` for every request header that changes the response, including version headers.
 - **Status codes:** documented against returned, for the same case.
 
 ## Push on edges, safely

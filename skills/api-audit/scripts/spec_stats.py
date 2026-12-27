@@ -208,6 +208,8 @@ def main():
                     s["success_responses_with_example"] += 1
             if code.startswith(("4", "5")) or code == "default":
                 s["error_responses"] += 1
+                if not content:
+                    s["error_responses_without_body"] += 1
                 s["error_responses_default_only" if code == "default" else "error_responses_specific"] += 1
                 for mt in content:
                     error_media[mt] += 1
@@ -238,20 +240,32 @@ def main():
 
     formats = Counter()
     money = []
+    null_keywords = []
+    dates_without_format = []
+    allowed_null = {"default", "example", "const", "nullable", "enum"}
 
     def walk_schemas(node):
         if isinstance(node, dict):
             fmt = node.get("format")
             if isinstance(fmt, str) and fmt in ("date-time", "date", "unix-time", "int64", "double", "float", "decimal"):
                 formats[fmt] += 1
+            if "description" in node or "type" in node:
+                for k, v in node.items():
+                    if v is None and k not in allowed_null:
+                        null_keywords.append(k)
             for name, prop in (node.get("properties") or {}).items() if isinstance(node.get("properties"), dict) else []:
                 prop = resolve(prop) if isinstance(prop, dict) else prop
+                types = prop.get("type") if isinstance(prop, dict) else None
+                is_string = types == "string" or (isinstance(types, list) and "string" in types)
+                if is_string and re.search(r"(_at|_on|_date|^date)$", str(name)) and not prop.get("format"):
+                    dates_without_format.append(name)
                 if isinstance(prop, dict) and prop.get("type") == "number" and (
                         (MONEY_NAME.search(str(name)) and not NOT_MONEY.search(str(name)))
                         or MONEY_DESC.search(str(prop.get("description", "")))):
                     money.append(name)
-            for v in node.values():
-                walk_schemas(v)
+            for k, v in node.items():
+                if k not in ("example", "examples", "default", "enum", "const", "x-examples"):
+                    walk_schemas(v)
         elif isinstance(node, list):
             for v in node:
                 walk_schemas(v)
@@ -269,7 +283,7 @@ def main():
             "deprecated", "operation_level_security", "request_bodies", "empty_request_bodies",
             "request_bodies_on_get_head_delete", "request_bodies_with_example",
             "request_bodies_strict", "success_responses", "success_responses_with_example",
-            "error_responses", "error_responses_specific", "error_responses_default_only",
+            "error_responses", "error_responses_specific", "error_responses_default_only", "error_responses_without_body",
             "secured_ops_without_401_or_403", "paging_offset", "paging_cursor", "paging_both",
             "get_ops_with_nested_query_params", "creates_201", "creates_201_without_location")},
         "duplicate_operationIds": sorted(k for k, v in op_ids.items() if v > 1)[:20],
@@ -279,6 +293,10 @@ def main():
         "error_response_media_types": dict(error_media.most_common(10)),
         "nested_get_examples": nested_examples,
         "schema_formats": dict(formats.most_common()),
+        "schema_keywords_set_to_null": len(null_keywords),
+        "null_keyword_examples": sorted(set(null_keywords))[:6],
+        "date_named_fields_without_format": len(dates_without_format),
+        "date_field_examples": sorted(set(dates_without_format))[:6],
         "money_like_number_fields": len(money),
         "money_like_examples": sorted(set(money))[:8],
         "watched_headers_documented": dict(sorted(headers_seen.items())),

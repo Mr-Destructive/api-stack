@@ -50,7 +50,7 @@ VERIFY = """You are checking an API audit report for accuracy. Don't trust it.
 - Report: {report}
 - Raw requests and responses the auditor saved: {scratch}/probes/
 - Target: {name}. Base URL {base_url}. OpenAPI spec {spec_url}
-- The audit followed the api-audit skill. Load that skill to judge whether each finding's kind and severity follow its rules, and read the api-design references it cites.
+- The audit followed the api-audit skill. Load it with the Skill tool and judge against that installed version, not against any copy of the skill in a repository. Read the api-design references it cites.
 
 1. Check every item under Findings, Opinions, Ambiguous and Insights, and every scorecard row that isn't "not checked".
    - Live claims: open the cited probe file and compare. If no saved probe supports a claim, you may re-send the request yourself: GET, HEAD or OPTIONS only (QUERY only to a route the report already sent QUERY to), at most {vbudget} requests in total, one at a time, at least one second apart.
