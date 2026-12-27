@@ -19,7 +19,7 @@ Each item is yes or no.
 2. Descriptions say when to use each operation, when not to, and its side effects.
 3. Strict inputs. Fixed sets are enums. Unknown fields are rejected.
 4. Small responses by default, with field selection available. Lists have default and maximum sizes.
-5. Cursor pagination that returns the next step (a next cursor or link).
+5. Pagination that returns a ready-to-use next step (a next cursor or link).
 6. A stable, documented order for every list.
 7. Conditional reads (`ETag`, `If-None-Match`).
 8. Errors with stable codes, and a clear answer on whether a retry is safe.

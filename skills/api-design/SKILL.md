@@ -76,12 +76,12 @@ Details and examples are in `references/conventions.md`.
 - **Versioning:** one scheme, such as a `/v1` prefix. Additive changes need no new version. Breaking changes do. Retired routes keep working, with a Deprecation header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745.html)) and a link to the successor.
 - **Names:** plural nouns for collections. Verbs only in action sub-resources. One naming style for all fields.
 - **Dates and money:** timestamps in ISO 8601 UTC. Money as integer minor units plus a currency code. Never floats.
-- **Errors:** one problem-details shape (RFC 9457) for every error, with a stable `type`, a `request_id`, and field-level errors.
-- **Lists:** cursor pagination with one response shape and a next link. Allowlisted sort. A default and a maximum page size.
+- **Errors:** one machine-readable error shape for every error, with a stable type or code, a request id, and field-level details. Problem details (RFC 9457) is a good default.
+- **Lists:** one response shape and a ready-to-use next step (an opaque cursor or a next link). Cursors suit data that changes while it's read. Allowlisted sort. A default and a maximum page size.
 - **Caching:** `ETag` and `304` on reads. An explicit `Cache-Control` on every response. `If-Match` on updates to versioned resources.
 - **Retries:** creating POSTs accept `Idempotency-Key`. Other writes where a retry could repeat an effect do too. Say whether a retry is safe.
 - **Limits:** cap request bodies while reading them, time out long work, cap results and repeats, and send rate-limit headers.
-- **Auth:** one scheme for machines (bearer tokens), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one (*opinion*; 403 is also defensible).
+- **Auth:** one scheme for machines (bearer tokens are the common choice), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one (*opinion*; 403 is also defensible).
 - **Partial updates:** declare the patch format (JSON Merge Patch or JSON Patch). Define what `null` means. Pair with `If-Match`.
 - **Batches:** return one result per item, so callers see what succeeded.
 - **Events out (webhooks or streams):** documented schemas, stable event ids, and a way to fetch missed events.

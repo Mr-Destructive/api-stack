@@ -56,7 +56,7 @@ Weak description, which agents misuse: "Updates order."
 
 ## Errors
 
-- One shared problem schema (RFC 9457, `application/problem+json`), referenced everywhere.
+- One shared error schema, referenced everywhere. Problem details (`application/problem+json`) is a good default.
 - Document the fields an agent acts on: `type`, `title`, `status`, `detail`, `request_id`, field-level `errors`, and any recovery field your API uses.
 - Document headers where they apply: `Retry-After` on 429 and 503.
 
@@ -66,7 +66,7 @@ Document these wherever they apply:
 
 - `ETag` and `If-None-Match` on reads; `If-Match` on updates to versioned resources
 - `Idempotency-Key` on creating POSTs, and on other writes where a retry could repeat an effect. Say whether a retry is safe.
-- `Retry-After` and `RateLimit-*`
+- `Retry-After` and rate-limit headers (`RateLimit-*` or the API's documented equivalent)
 - `Deprecation`, `Sunset`, and `Link` with `rel="successor-version"`
 - `Accept-Query` on QUERY routes
 

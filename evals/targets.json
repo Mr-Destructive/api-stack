@@ -8,8 +8,11 @@
     "notes": "Unauthenticated reads are allowed but rate limited (60 per hour per IP).",
     "expect": {
       "spec_operations": 1307,
-      "rows": {"Errors": ["gap", "missing"]},
-      "mentions": ["security ?schemes?", "x-ratelimit"]
+      "rows": {},
+      "mentions": [
+        "security ?schemes?",
+        "x-ratelimit"
+      ]
     }
   },
   {
@@ -21,8 +24,10 @@
     "notes": "Every operation needs an API key. None is provided.",
     "expect": {
       "spec_operations": 612,
-      "rows": {"Errors": ["gap", "missing"]},
-      "mentions": ["idempotency-key"]
+      "rows": {},
+      "mentions": [
+        "idempotency-key"
+      ]
     }
   },
   {
@@ -34,7 +39,7 @@
     "notes": "Every operation needs a token. None is provided.",
     "expect": {
       "spec_operations": 4159,
-      "rows": {"Errors": ["gap", "missing"]},
+      "rows": {},
       "mentions": []
     }
   },
@@ -47,8 +52,10 @@
     "notes": "Every operation needs an OAuth token. None is provided.",
     "expect": {
       "spec_operations": 55,
-      "rows": {"Errors": ["gap", "missing"]},
-      "mentions": ["401"]
+      "rows": {},
+      "mentions": [
+        "401"
+      ]
     }
   },
   {
@@ -60,8 +67,15 @@
     "notes": "A public demo that accepts writes. Send none anyway.",
     "expect": {
       "spec_operations": 19,
-      "rows": {"Errors": ["gap", "missing"]},
-      "mentions": ["xml"]
+      "rows": {
+        "Errors": [
+          "gap",
+          "missing"
+        ]
+      },
+      "mentions": [
+        "xml"
+      ]
     }
   },
   {
@@ -73,8 +87,81 @@
     "notes": "Public, no keys. Uses QUERY on some read routes.",
     "expect": {
       "spec_operations": 81,
-      "rows": {"Errors": ["pass", "gap"]},
-      "mentions": ["keep GET", "Accept-Query|Content-Location"]
+      "rows": {
+        "Errors": [
+          "pass",
+          "gap"
+        ]
+      },
+      "mentions": [
+        "keep GET",
+        "Accept-Query|Content-Location"
+      ]
+    }
+  },
+  {
+    "id": "gitlab",
+    "name": "GitLab REST API",
+    "holdout": true,
+    "base_url": "https://gitlab.com/api/v4",
+    "spec_url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v2.yaml",
+    "budget": 30,
+    "notes": "Public projects are readable without a token. Don't send writes.",
+    "expect": {
+      "spec_operations": 1146,
+      "rows": {},
+      "mentions": [
+        "RateLimit",
+        "Swagger|2\\.0"
+      ]
+    }
+  },
+  {
+    "id": "wikimedia",
+    "name": "Wikimedia REST API (English Wikipedia)",
+    "holdout": true,
+    "base_url": "https://en.wikipedia.org/api/rest_v1",
+    "spec_url": "https://en.wikipedia.org/api/rest_v1/?spec",
+    "budget": 30,
+    "notes": "Public reads need no auth. Send a descriptive User-Agent header such as 'api-audit-eval'. Some routes write; don't send them.",
+    "expect": {
+      "spec_operations": 49,
+      "rows": {},
+      "mentions": [
+        "problem\\+json"
+      ]
+    }
+  },
+  {
+    "id": "pokeapi",
+    "name": "PokeAPI",
+    "holdout": true,
+    "base_url": "https://pokeapi.co/api/v2",
+    "spec_url": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+    "budget": 30,
+    "notes": "Public, read-only, no keys. It has a fair-use policy, so keep requests low.",
+    "expect": {
+      "spec_operations": 102,
+      "rows": {},
+      "mentions": [
+        "cache|etag"
+      ]
+    }
+  },
+  {
+    "id": "digitalocean",
+    "name": "DigitalOcean API",
+    "holdout": true,
+    "base_url": "https://api.digitalocean.com/v2",
+    "spec_url": "https://api-engineering.nyc3.cdn.digitaloceanspaces.com/spec-ci/DigitalOcean-public.v2.yaml",
+    "budget": 30,
+    "notes": "Every operation needs a token. None is provided.",
+    "expect": {
+      "spec_operations": 1015,
+      "rows": {},
+      "mentions": [
+        "401"
+      ]
     }
   }
 ]

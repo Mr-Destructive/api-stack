@@ -34,7 +34,7 @@ Defaults that work well together. To deviate, write the reason down and apply th
 
 ## Errors
 
-Use RFC 9457 `application/problem+json` for every error:
+Use one machine-readable error shape for every error. Problem details (RFC 9457, `application/problem+json`) is a good default, and the example uses it:
 
 ```json
 {
@@ -55,7 +55,7 @@ Use RFC 9457 `application/problem+json` for every error:
 
 ## Lists
 
-- Cursor pagination: a `data` array, a `page` object with `limit` and `next_cursor`, and a `Link` header with `rel="next"`. Add a total only if it is cheap and accurate.
+- Paging returns a ready-to-use next step. Opaque cursors suit data that changes while it's read; a next link works for any style. One shape, for example a `data` array, a `page` object with `limit` and `next_cursor`, and a `Link` header with `rel="next"`. Add a total only if it is cheap and accurate.
 - Cursors are opaque and validated, with a bounded length. A tampered cursor gets 422.
 - `limit` has a default and a maximum. `sort` and `fields` are allowlisted. Filters are bound as values, never spliced into queries. Escape wildcards in pattern matches.
 
@@ -81,11 +81,11 @@ Use RFC 9457 `application/problem+json` for every error:
 - Cap result rows and bytes as they are produced.
 - Cap anything a caller can multiply: page counts, ranges, batch sizes, nesting depth, archive expansion.
 - Limit concurrency on expensive routes. Answer overload with 503 and `Retry-After`.
-- Rate-limit by a key callers can't mint for free, such as the authenticated principal or, failing that, the client address. Send `RateLimit-*` headers.
+- Rate-limit by a key callers can't mint for free, such as the authenticated principal or, failing that, the client address. Send machine-readable rate-limit headers: the IETF `RateLimit` fields, or a documented equivalent.
 
 ## Auth
 
-- One scheme for machines: bearer tokens. Make tokens greppable with a recognisable prefix, and revocable by id. Store only a hash of the secret, and compare it in constant time.
+- One scheme for machines, typically bearer tokens. Make tokens greppable with a recognisable prefix, and revocable by id. Store only a hash of the secret, and compare it in constant time.
 - Declare scopes per operation in the contract, and enforce them from the contract.
 - A token can never create a token with more scopes or a longer life than itself.
 - Don't write to the token record on every auth check. That races with revocation. Track usage separately.
