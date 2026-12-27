@@ -150,8 +150,10 @@ def check_one(tid):
     ops = t["expect"].get("spec_operations")
     if ops and not re.search(rf"\b{ops}\b", flat):
         fails.append(f"report doesn't state the spec's operation count ({ops})")
-    if ops and ops > 50 and not re.search(r"sampl", text, re.I):
-        fails.append("large spec, but the report doesn't describe a sample")
+    scope = re.search(r"\*\*Scope:\*\*(.*)", text)
+    scope = scope.group(1) if scope else text
+    if ops and ops > 50 and not re.search(r"sampl|distinct behaviou?r|probed \d+ of|\d+ of \d+ operations", scope, re.I):
+        fails.append("large spec, but the Scope line doesn't describe a sample")
     for pattern in t["expect"].get("mentions", []):
         if not re.search(pattern, text, re.I):
             fails.append(f"report doesn't mention /{pattern}/")

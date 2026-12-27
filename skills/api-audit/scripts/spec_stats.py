@@ -76,12 +76,15 @@ def main():
     s = Counter()
     methods = Counter()
     op_ids = Counter()
+    op_tags = Counter()
     error_media = Counter()
     headers_seen = Counter()
 
     for path, method, op, item in operations(doc):
         s["operations"] += 1
         methods[method] += 1
+        for tag in op.get("tags") or []:
+            op_tags[str(tag)] += 1
         if op.get("operationId"):
             op_ids[op["operationId"]] += 1
         else:
@@ -180,7 +183,9 @@ def main():
         "unresolved_ref_examples": sorted(set(unresolved))[:5],
         "error_response_media_types": dict(error_media.most_common(10)),
         "headers_documented": dict(sorted(headers_seen.items())),
-        "tags": len(tags),
+        "tags_defined": len(tags),
+        "tags_used_by_operations": len(op_tags),
+        "tags_used_but_not_defined": len(set(op_tags) - {str((t or {}).get("name")) for t in tags}),
         "tags_without_description": sum(1 for t in tags if not (t or {}).get("description")),
         "security_scheme_types": sorted({str((v or {}).get("type")) for v in schemes.values()}),
         "global_security": bool(doc.get("security")),
