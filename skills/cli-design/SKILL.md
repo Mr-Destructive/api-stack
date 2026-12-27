@@ -16,6 +16,7 @@ Priorities: **output is data, errors are data, and the tool describes itself.**
 - **One command per operation** in the contract. Generate the list from the contract where you can, so a missing command fails the build.
 - **Simple values as flags. Structured input from a file or stdin.** `--file -` reads JSON from stdin. Don't make people type nested JSON into flags.
 - **Same name for the same field everywhere.** If the API says `customer_id`, the flag is `--customer-id`.
+- **Send parameters the way the spec declares them.** Follow `style` and `explode`: a repeated flag becomes repeated query parameters if that's what the spec says, not a comma-joined value.
 - **Pagination:** `--limit` for one page, `--cursor` to continue, and `--all` to walk every page.
 - **Help:** `--help` with two real examples per command. Shell completions. `--version`. Respect `NO_COLOR`.
 
@@ -76,13 +77,14 @@ Keep them distinct, document them, and map each HTTP status to one code.
 
 ## Errors
 
-- With `--json`, print the API's problem document to stdout, and exit with the matching code.
+- With `--json`, print the API's error body to stdout, unchanged, and exit with the matching code. If the API has no error body, use one fixed shape, documented once.
+- A success with no body prints one documented thing (nothing, or a fixed object). Pick one rule for every such command.
 - Without `--json`, print one sentence on stderr that says what to do next: "Order ord_123 not found. Check the id with `tool orders list`."
-- Show `request_id` on every error, so support can find the log line.
+- Show the server's request id on every error, so support can find the log line. Send your own id too, but don't report it as the server's.
 
 ## Auth and configuration
 
-- Commands for signing in, signing out and showing the current identity (`tool auth login`, `logout`, `whoami`).
+- Commands for signing in, signing out and showing the current identity (`tool auth login`, `logout`, `whoami`). Use an OAuth flow a CLI can complete: device code, or authorization code with PKCE and a loopback redirect. The implicit flow returns the token in a URL fragment, which a loopback listener never receives.
 - Precedence: flag, then environment variable, then config file in the platform config directory.
 - A base-URL setting, so people can point the tool at a local server.
 - Never take secrets as arguments. They end up in shell history and process lists. Read them from an environment variable or a private file.
@@ -92,7 +94,8 @@ Keep them distinct, document them, and map each HTTP status to one code.
 ## Network behaviour
 
 - A request timeout, configurable with `--timeout`.
-- Retry idempotent requests on network errors and on 429 or 503, honouring `Retry-After`. Don't retry non-idempotent writes unless the key makes it safe.
+- Retry only methods that are idempotent by definition, or requests sent with an `Idempotency-Key`, on network errors and on 429 or 503, honouring `Retry-After`. Never assume a POST is safe to retry.
+- Map exit codes from what the API actually returns. Check documented error statuses against the live API where you can, and map by status class as a fallback.
 
 ## Other CLI-description formats
 

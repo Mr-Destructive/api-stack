@@ -24,8 +24,8 @@ Write plainly. Short sentences. No jargon.
 | `summary` | 3 to 8 words. | "Create an order" |
 | `description` | In this order: **when to use it**, **when not to** (and what to use instead), **what it changes**, and **whether a retry is safe**. | See below |
 | `tags` | One per resource, each with a one-line description. | `Orders` |
-| `security` | The scheme and scopes this operation needs. | `orders:write` |
-| `responses` | Every success, and every documented failure: 401, 403, 404, 409, 422, 429 where they apply. | |
+| `security` | The scheme and the scopes or roles this operation needs. | `orders:write` |
+| `responses` | Every success, and every specific failure: 400, 401, 403, 404, 409, 422, 429 where they apply. A `default` response alone isn't enough. | |
 
 Good description:
 
@@ -33,7 +33,7 @@ Good description:
 
 Weak description, which agents misuse: "Updates order."
 
-**Scopes the scheme can't express.** Some schemes, such as plain `http` bearer, have no place for scopes in `security`. Then pick one extension field, for example `x-scope`, put it on every operation, and state the rule once in `info.description`. Check the spec for a standard place first.
+**Scopes with non-OAuth schemes.** In OpenAPI 3.1 and later, the security requirement array may list role or scope names for any scheme type, including plain `http` bearer, so put them there. Only a 3.0 document needs an extension field (for example `x-scope`) on every operation, with the rule stated once in `info.description`.
 
 ## Parameters and schemas
 

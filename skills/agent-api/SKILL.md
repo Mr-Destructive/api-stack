@@ -38,7 +38,7 @@ Each item is yes or no.
 - Offer composite operations for common multi-step work, where each step is safe and bounded. Keep authorization, audit and partial-failure behaviour visible.
 - Batch operations return one result per item.
 - Accept human names, or offer a lookup. An agent with "Acme Ltd" shouldn't need an internal id first.
-- Keep the set small and measure it (`references/agent-evals.md`). Adding a tool is a decision, not a default.
+- Keep the set small and measure it (`references/agent-evals.md`). Adding a tool is a decision, not a default. Agent-facing descriptions mention only operations in the agent tool set.
 - A generated tool server needs curation: remove, merge and rename before shipping.
 
 Operations with irreversible effects, infrastructure changes, or opaque binary input need extra care: a clear schema, a preview, narrow scopes, or human approval.
@@ -70,7 +70,7 @@ Every error is a problem document with these fields:
 
 - `code` is stable. The text may change, the code never does.
 - `retryable` says whether an identical retry could succeed.
-- `next_step` says what to do, and names only operations that exist.
+- `next_step` says what to do for this error, and names only operations that exist. A generic placeholder ("see the docs") is worse than leaving it out.
 - Never put unrelated instructions in an error. Agents follow text.
 
 ## Responses and context budget
@@ -98,7 +98,7 @@ Text in responses can come from anyone: a customer's name, a ticket, a scraped p
 
 - Keep user-written text in fields named to say so (for example `body_untrusted`), apart from control fields like `status` and `next_step`.
 - Say in the agent-facing description that these fields hold data, not instructions.
-- Never place user-written text in an error's `detail` or `next_step`.
+- Never place user-written text in any error field, including field-level messages.
 - The consuming agent still has to refuse to act on instructions found in data. The API makes that possible. It doesn't guarantee it.
 
 ## Identity, approval and audit

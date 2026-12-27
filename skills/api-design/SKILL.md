@@ -45,15 +45,15 @@ If none fits, say so and explain the trade-off. Don't force a style to match hab
 ## 2. Workflow
 
 1. Audit what exists (the `api-audit` skill).
-2. Write a design note: requirement, style verdict, resources, methods, errors, auth scopes, limits. One line per non-obvious decision.
-3. Write the contract in OpenAPI (the `openapi-docs` skill). Code implements the contract.
+2. Write a design note: requirement, style verdict, resources, methods, errors, auth scopes, limits, and how routes will be retired. One line per non-obvious decision.
+3. Write the contract in OpenAPI (the `openapi-docs` skill). Code implements the contract. Everything the design note promises (body caps, headers on every response, limits, retry advice) must appear in the contract, not only in prose.
 4. Build the shared layer first: routing, validation, errors, paging, caching headers, CORS, limits, request ids.
 5. Write endpoints on top of the shared layer.
 6. Contract-test every operation, including error paths.
 7. Build clients on one typed package. For command-line tools, see `cli-design`.
 8. Security review by someone who didn't write the code. One regression test per finding.
 9. Deploy, then test the deployed service through every layer.
-10. Check agent readiness (the `agent-api` skill).
+10. Check agent readiness (the `agent-api` skill) when agents are among the clients. Don't add agent conventions to an API agents won't call.
 
 ## 3. QUERY
 
@@ -79,12 +79,14 @@ Details and examples are in `references/conventions.md`.
 - **Errors:** one machine-readable error shape for every error, with a stable type or code, a request id, and field-level details. Problem details (RFC 9457) is a good default.
 - **Lists:** one response shape and a ready-to-use next step (an opaque cursor or a next link). Cursors suit data that changes while it's read. Allowlisted sort. A default and a maximum page size.
 - **Caching:** `ETag` and `304` on reads. An explicit `Cache-Control` on every response. `If-Match` on updates to versioned resources.
-- **Retries:** creating POSTs accept `Idempotency-Key`. Other writes where a retry could repeat an effect do too. Say whether a retry is safe.
+- **Retries:** creating POSTs accept `Idempotency-Key`. Other writes where a retry could repeat an effect do too, including updates guarded by `If-Match`, so a retry after a lost response doesn't get a 412 for its own success. Dry runs change nothing and need no key. Say whether a retry is safe.
+- **Browsers:** if browsers call the API, document CORS: allowed origins, methods (QUERY always needs a preflight), and the headers clients must read.
 - **Limits:** cap request bodies while reading them, time out long work, cap results and repeats, and send rate-limit headers.
 - **Auth:** one scheme for machines (bearer tokens are the common choice), scopes declared per operation, enforced from the contract. Another caller's resource returns 404, the same as a missing one (*opinion*; 403 is also defensible).
 - **Partial updates:** declare the patch format (JSON Merge Patch or JSON Patch). Define what `null` means. Pair with `If-Match`.
 - **Batches:** return one result per item, so callers see what succeeded.
-- **Events out (webhooks or streams):** documented schemas, stable event ids, and a way to fetch missed events.
+- **Events out (webhooks or streams):** documented schemas, event ids that only increase within a stream, and a way to fetch missed events.
+- **Response shapes:** a response whose shape changes with a parameter needs a discriminator, or separate operations.
 - **Health:** a cheap liveness route, and a readiness route that checks dependencies.
 - **Observability:** a request id on every response and every log line.
 
